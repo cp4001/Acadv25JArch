@@ -88,6 +88,25 @@ namespace PipeLoad2
             _mark = null;
         }
 
+        /// <summary>선택된 실 Poly 목록 (삭제된 것 제외).</summary>
+        private List<(string Handle, Polyline Pl)> RoomPolys(Transaction tr)
+        {
+            Database db = _doc.Database;
+            var list = new List<(string Handle, Polyline Pl)>();
+            foreach (var r in _rooms)
+                if (db.TryGetObjectId(new Handle(Convert.ToInt64(r.Handle, 16)), out ObjectId id) && !id.IsErased &&
+                    tr.GetObject(id, OpenMode.ForRead) is Polyline pl)
+                    list.Add((r.Handle, pl));
+            return list;
+        }
+
+        /// <summary>점을 포함하는 실 Poly 중 면적이 가장 작은 실의 Handle — 겹친 실은 안쪽 실 하나에만 귀속. 없으면 null.</summary>
+        private static string? OwnerHandle(List<(string Handle, Polyline Pl)> polys, Point3d p) =>
+            polys.Where(x => DiffuserInsertCommand.IsInsidePoly(x.Pl, p))
+                 .OrderBy(x => x.Pl.Area)
+                 .Select(x => x.Handle)
+                 .FirstOrDefault();
+
         /// <summary>폼 열 때 각 실 Poly 안 기존 Spec Text(XData Diffuser) → dgvEquip (실 순서, 위→아래).</summary>
         private void LoadEquip()
         {
@@ -101,13 +120,10 @@ namespace PipeLoad2
                     .Where(t => t != null)
                     .Select(t => t!)
                     .ToList();
+                var polys = RoomPolys(tr);
                 foreach (var room in _rooms)
                 {
-                    if (!db.TryGetObjectId(new Handle(Convert.ToInt64(room.Handle, 16)), out ObjectId plId) ||
-                        plId.IsErased ||
-                        tr.GetObject(plId, OpenMode.ForRead) is not Polyline pl)
-                        continue;
-                    foreach (var t in texts.Where(t => DiffuserInsertCommand.IsInsidePoly(pl, t.Position))
+                    foreach (var t in texts.Where(t => OwnerHandle(polys, t.Position) == room.Handle)
                                            .OrderByDescending(t => t.Position.Y))
                     {
                         if (!DiffuserInsertCommand.TryParseSpec(t.TextString, out var sp, out _)) continue;
@@ -177,7 +193,9 @@ namespace PipeLoad2
                         .Select(t => t!)
                         .ToList();
                     DBText? roomText = Inside(roomTextIds).OrderByDescending(t => t.Position.Y).FirstOrDefault();
-                    var stack = Inside(specIds);
+                    // Poly 가 겹치면 Spec Text 는 가장 작은 실에만 속함 → 이 실 것만 쌓기 기준
+                    var polys = RoomPolys(tr);
+                    var stack = Inside(specIds).Where(t => OwnerHandle(polys, t.Position) == handle).ToList();
                     if (roomText != null) stack.Add(roomText);
                     DBText? lowest = stack.OrderBy(t => t.Position.Y).FirstOrDefault();
 

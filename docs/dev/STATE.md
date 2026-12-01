@@ -3,8 +3,8 @@
 | 항목 | 내용 |
 |---|---|
 | 진행 중 | 없음. F-007 은 **보류** — 브랜치 `F-007` |
-| 마지막 한 일 | 2026-12-01: F-024 `RoomAA` 실명 클릭 시 Poly extents 중심에 임시 Circle(TransientManager, 빨강, 반지름 = extents 대각선/6) 완료 (`RoomEquipForm.cs`, 설치파일 `JArchitecture_Setup_12_01.exe`, 실행 결과 기록 없음). 2026-11-28: F-023 `To_Floor` 정비 완료 (`RoomCalc.cs`, 취소 시 중단·안내문·기록 개수, 설치파일 `JArchitecture_Setup_11_28.exe`, 실행 결과 기록 없음). 2026-11-24: F-022 DUCTTREE XData `Duct`="D"·`Spec`="{a}*{b}" 완료 (Apply·`Duct_Edit`·엘보 중심선 Arc 전체 승계, 설치파일 `JArchitecture_Setup_11_24.exe`, 실행 결과 기록 없음). 2026-11-23: F-021 PLVM 줌 수정 완료 (`ZoomToEntities` DCS 변환 + 노드 클릭 판정, 설치파일 `JArchitecture_Setup_11_23.exe`, 실행 확인 완료). 2026-11-20: F-020 `Duct_Edit` 완료 (`DuctTreeCommand.cs`, 설치파일 `JArchitecture_Setup_11_20.exe`, 실행 결과 기록 없음). 2026-11-17: `ss1` F-019 (SelectAll 전체 탐색 + Editor 선택 Transaction 밖, 설치파일 `JArchitecture_Setup_11_17.exe`). 2026-11-16: `RoomAA` F-014·F-015 (실행 확인 완료), `CSS` F-016~018. F-016~019 는 설치까지, 실행 결과 기록 없음 |
-| 다음 할 일 | 사용자 지시 대기. 후보는 아래 「다음 후보」·backlog (`ss1` XData·레이어·Arc/Poly, `CSS`/`ss1` 대형 도면 속도) |
+| 마지막 한 일 | 2026-12-01: F-025 `RoomAA` 겹친 Poly 의 Spec Text 를 면적 최소 실에만 귀속(`LoadEquip`·`AddSpecText`, 컴파일만 — **Release 빌드·설치파일 미생성**, 실행 결과 기록 없음). 2026-12-01: F-024 `RoomAA` 실명 클릭 시 Poly extents 중심에 임시 Circle(TransientManager, 빨강, 반지름 = extents 대각선/6) 완료 (`RoomEquipForm.cs`, 설치파일 `JArchitecture_Setup_12_01.exe`, 실행 결과 기록 없음). 2026-11-28: F-023 `To_Floor` 정비 완료 (`RoomCalc.cs`, 취소 시 중단·안내문·기록 개수, 설치파일 `JArchitecture_Setup_11_28.exe`, 실행 결과 기록 없음). 2026-11-24: F-022 DUCTTREE XData `Duct`="D"·`Spec`="{a}*{b}" 완료 (Apply·`Duct_Edit`·엘보 중심선 Arc 전체 승계, 설치파일 `JArchitecture_Setup_11_24.exe`, 실행 결과 기록 없음). 2026-11-23: F-021 PLVM 줌 수정 완료 (`ZoomToEntities` DCS 변환 + 노드 클릭 판정, 설치파일 `JArchitecture_Setup_11_23.exe`, 실행 확인 완료). 2026-11-20: F-020 `Duct_Edit` 완료 (`DuctTreeCommand.cs`, 설치파일 `JArchitecture_Setup_11_20.exe`, 실행 결과 기록 없음). 2026-11-17: `ss1` F-019 (SelectAll 전체 탐색 + Editor 선택 Transaction 밖, 설치파일 `JArchitecture_Setup_11_17.exe`). 2026-11-16: `RoomAA` F-014·F-015 (실행 확인 완료), `CSS` F-016~018. F-016~019 는 설치까지, 실행 결과 기록 없음 |
+| 다음 할 일 | AutoCAD 종료 후 Release 빌드·ISCC·설치 → F-025 실행 확인. 그 외 사용자 지시 대기. 후보는 아래 「다음 후보」·backlog (`ss1` XData·레이어·Arc/Poly, `CSS`/`ss1` 대형 도면 속도) |
 | 막힌 점 | 없음 |
 | 커밋 상태 | 모두 커밋·푸시 완료 (`master` 최신, F-024 `730c653`), Confluence `131081` v26 (F-024 RoomAA 임시 원까지) · F-016 페이지 `13074433` (131081 하위) · F-017 `13107201` · F-018 `13139969`. F-019 `13238273` · F-020 `14516226` · F-021 `15237121` · PolyViewManager `66058` v4 |
 
@@ -25,7 +25,7 @@
 | 1 | RoomText 가 MiddleCenter 등 정렬이면 Spec Text X 가 어긋날 수 있음 — `Position` 대신 `AlignmentPoint` 기준 필요 | `RoomEquipForm.cs` `AddSpecText` |
 | 2 | 명령 실행만으로 XData `" "` 생성 → 도면 수정·Undo 기록 (F-012 요청대로, 의도된 동작) | `RoomAACommand.cs` |
 | 3 | Poly 선택(`GetEntityByTpye`)이 Transaction 안 — 프로젝트 규칙(Editor 선택은 밖)과 다름, 현재 문제 없음 | `RoomAACommand.cs` |
-| 4 | Poly 가 겹치면 같은 Spec Text 가 두 실에 표시·쌓기 기준에 포함 | `LoadEquip` / `AddSpecText` |
+| 4 | ~~Poly 가 겹치면 같은 Spec Text 가 두 실에 표시·쌓기 기준에 포함~~ → F-025 (가장 작은 실에 귀속) | `LoadEquip` / `AddSpecText` |
 | 5 | 풍량 칸: `LoadEquip` 은 파싱값 `sp.Cfm`, +ADD 는 입력 텍스트 → 표기 차이 가능 | `RoomEquipForm.cs` |
 | 6 | 폼 열린 채 도면 닫으면 `_doc` 참조로 예외 가능 (미확인) | `RoomEquipForm` |
 

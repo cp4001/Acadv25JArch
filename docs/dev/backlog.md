@@ -16,3 +16,5 @@
 | 2026-11-17 | `ss1` 대형 도면 속도 (Base M × Target N bbox 비교) | F-019 |
 | 2026-11-20 | `Duct_Edit` 후 이미 그려진 외곽선·`Insert_Duct_Size` Text·`Duct_tag` 자동 갱신 (현재는 재실행 필요) | F-020 |
 | 2026-11-24 | F-022 AutoCAD 실행 확인 — Apply·`Duct_Edit`·엘보 중심선 Arc 의 `Duct`·`Spec` XData | F-022 |
+| 2026-12-01 | F-025 Release 빌드·설치 후 실행 확인 (겹친 실 장비 탭·+ADD 위치) | F-025 |
+| 2026-12-01 | `Insert_Diffuser_Bypoly`·`Diffuser_Summary` 겹친 Poly 중복 처리 — F-025 규칙(면적 최소 실) 적용 여부 | F-025 |
