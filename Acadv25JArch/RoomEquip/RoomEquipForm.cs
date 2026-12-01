@@ -16,6 +16,9 @@ namespace PipeLoad2
         private readonly Document _doc;
         private readonly List<RoomAACommand.RoomRow> _rooms;
 
+        /// <summary>실명 클릭 시 Poly 를 표시하는 임시 원 (TransientManager, 도면에 저장 안 됨).</summary>
+        private Circle? _mark;
+
         /// <summary>Spec Text 줄 간격 = 글자 높이 × 이 값.</summary>
         private const double SpecLineGap = 1.8;
 
@@ -39,6 +42,7 @@ namespace PipeLoad2
             cmbEqSys.SelectedIndex = 0;
             LoadEquip();
             dgvRoom.CellClick += dgvRoom_CellClick;
+            FormClosed += (_, _) => ClearMark();
         }
 
         /// <summary>실명 셀 클릭 → 해당 Poly 를 화면 중앙으로 (배율 유지).</summary>
@@ -46,6 +50,7 @@ namespace PipeLoad2
         {
             if (e.RowIndex < 0 || e.ColumnIndex != colName.Index) return;
             if (dgvRoom.Rows[e.RowIndex].Tag is not string h) return;
+            ClearMark();
             Database db = _doc.Database;
             if (!db.TryGetObjectId(new Handle(Convert.ToInt64(h, 16)), out ObjectId id) || id.IsErased)
             {
@@ -53,15 +58,34 @@ namespace PipeLoad2
                 return;
             }
             Point3d center;
+            double radius;
             using (Transaction tr = db.TransactionManager.StartOpenCloseTransaction())
             {
                 if (tr.GetObject(id, OpenMode.ForRead) is not Polyline pl) return;
                 Extents3d ext = pl.GeometricExtents;
                 center = ext.MinPoint + (ext.MaxPoint - ext.MinPoint) / 2;
+                radius = ext.MinPoint.DistanceTo(ext.MaxPoint) / 6;   // extents 대각선 ÷ 6 = 감싸는 원(대각선/2)의 1/3
             }
             using (_doc.LockDocument())
                 _doc.Editor.ZoomCenter(center);
+            ShowMark(center, radius);
             _doc.Editor.UpdateScreen();
+        }
+
+        /// <summary>임시 원 표시 (이전 원은 ClearMark 로 먼저 지운다).</summary>
+        private void ShowMark(Point3d center, double radius)
+        {
+            _mark = new Circle(center, Vector3d.ZAxis, radius) { ColorIndex = 1 };
+            Autodesk.AutoCAD.GraphicsInterface.TransientManager.CurrentTransientManager.AddTransient(
+                _mark, Autodesk.AutoCAD.GraphicsInterface.TransientDrawingMode.DirectTopmost, 128, new IntegerCollection());
+        }
+
+        private void ClearMark()
+        {
+            if (_mark == null) return;
+            Autodesk.AutoCAD.GraphicsInterface.TransientManager.CurrentTransientManager.EraseTransient(_mark, new IntegerCollection());
+            _mark.Dispose();
+            _mark = null;
         }
 
         /// <summary>폼 열 때 각 실 Poly 안 기존 Spec Text(XData Diffuser) → dgvEquip (실 순서, 위→아래).</summary>
