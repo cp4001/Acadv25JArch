@@ -38,6 +38,7 @@
 |---|---|
 | `Acadv25JArch/PipeDiaCalc/DuctC2Command.cs` | `[CommandMethod("Duct_C22")]` 추가, 공통 `Run(tapMode)`. public `TryApply`(6인자, DuctTree 가 호출)는 그대로 → private `TryApply(..., tapMode, ...)` 로 위임. tapMode: `MoveEnd(aa→B2)`·`MoveEnd(bb→B2)`, `ChecRegNames("Tap")` → c1–c2 생성 후 `SetXdata(Tap,"Tap")` + 되읽기 확인, `MoveEnd(cc→c2)`. `CreateBranchSegment` 가 생성 Line 반환 |
 | `Acadv25JArch/CLAUDE.md` | `Duct_C22` 항목 추가 |
+| `Acadv25JArch/architecture.md` | 14장 「Tree 분석 메인」 `Duct_Edit` 아래 `Duct_C22` 행 추가 (Confluence `131081` v28) |
 
 ## 검증 결과
 
