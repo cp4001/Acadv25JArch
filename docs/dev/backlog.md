@@ -18,3 +18,5 @@
 | 2026-11-24 | F-022 AutoCAD 실행 확인 — Apply·`Duct_Edit`·엘보 중심선 Arc 의 `Duct`·`Spec` XData | F-022 |
 | 2026-12-01 | F-025 Release 빌드·설치 후 실행 확인 (겹친 실 장비 탭·+ADD 위치) | F-025 |
 | 2026-12-01 | `Insert_Diffuser_Bypoly`·`Diffuser_Summary` 겹친 Poly 중복 처리 — F-025 규칙(면적 최소 실) 적용 여부 | F-025 |
+| 2026-12-02 | F-026 `Duct_C22` 실행 확인 — 외곽선 10선, aa·bb 가 B2 에서 만남, X–c1 공백, c1–c2 XData `Tap`="Tap" | F-026 |
+| 2026-12-02 | `Tap` XData 활용 명령(탭 인식·집계 등) — 필요 시 | F-026 |
