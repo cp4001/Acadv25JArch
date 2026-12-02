@@ -371,6 +371,7 @@ AutoCAD 2025용 건축 설계 자동화 플러그인 (C# .NET)
 | `DUCTTREE` | PipeDiaCalc/DuctTreeCommand.cs | Duct Tree 분석 + Form (CMH 누적 → `Total_CMH`, Mode D 사이즈 산정 → `a`/`b`/`Disp`/`Duct`="D"/`Spec`="{a}*{b}"(F-022), Supply/Return·b 최소/최대 입력, `DuctOutLine` 버튼으로 외곽선 일괄 적용) ([[DuctTreeTechNote]]) |
 | `Duct_Edit` | PipeDiaCalc/DuctTreeCommand.cs | 덕트 Line/Poly 1개 선택(XData `a` 필터) → `a`·`b` 정수 입력(기본값 = 현재 값) → `a`/`b` 기록 + `Disp` 의 `{a}x{b}` 갱신(`[Total_CMH]` 유지) + `Duct`/`Spec` 기록(F-022). 외곽선·사이즈 Text 는 갱신 안 함 (F-020) |
 | `Duct_C22` | PipeDiaCalc/DuctC2Command.cs | `Duct_C2` 와 같은 외곽선(10선)을 그리고 중심선은 단순화 — aa·bb 를 B2 에서 맞닿게 연장(X–B1·B1–B2 신규 없음), cc 는 X–c1 없이 탭 Line c1–c2 만 생성하고 XData `Tap`="Tap" 기록(원본 cc 는 c2 까지). 명령 전용 — DuctTree `DuctOutLine` 자동 적용은 `Duct_C2` 유지 (F-026) |
+| `Duct_C11` | PipeDiaCalc/DuctC1Command.cs | `Duct_C1` 과 같은 외곽선(9선)을 그리고 중심선은 단순화 — X–b1·X–c1 Line 없이 탭 Line b1–b2·c1–c2 만 생성하고 XData `Tap`="Tap" 기록(bb/cc 원본은 b2/c2 까지), aa 원본 X측 끝점은 x1(하부 마감선 중앙)으로 이동. 명령 전용 — DuctTree `DuctOutLine` 자동 적용은 `Duct_C1` 유지 (F-027) |
 
 ### Leaf Block 부하 입력
 

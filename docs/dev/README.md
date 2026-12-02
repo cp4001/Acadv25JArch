@@ -37,6 +37,7 @@ AutoCAD 2025 .NET 플러그인 — 건축 실·면적 집계, 급수/FCU 배관 
 | [F-024](features/F-024-RoomAA-실명클릭-임시원.md) | RoomAA 실명 클릭 — Poly 중심에 임시 Circle 표시 | S | 2026-12-01 | 2026-12-01 | 완료 |
 | [F-025](features/F-025-RoomAA-겹친-Poly-Spec-귀속.md) | RoomAA — 겹친 Poly 의 Spec Text 를 가장 작은 실에만 귀속 | S | 2026-12-01 | 2026-12-01 | 완료 |
 | [F-026](features/F-026-Duct_C22.md) | Duct_C22 — Duct_C2 외곽선 + aa 를 B2 까지 연장, cc 탭(c1–c2) XData Tap | S | 2026-12-02 | 2026-12-02 | 완료 |
+| [F-027](features/F-027-Duct_C11.md) | Duct_C11 — Duct_C1 외곽선 + aa 를 x1 까지 연장, bb/cc 탭 XData Tap | S | 2026-12-02 | 2026-12-02 | 완료 |
 
 ## 이관 전 이력
 
