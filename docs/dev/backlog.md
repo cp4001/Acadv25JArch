@@ -20,3 +20,6 @@
 | 2026-12-01 | `Insert_Diffuser_Bypoly`·`Diffuser_Summary` 겹친 Poly 중복 처리 — F-025 규칙(면적 최소 실) 적용 여부 | F-025 |
 | 2026-12-02 | F-026 `Duct_C22` 실행 확인 — 외곽선 10선, aa·bb 가 B2 에서 만남, X–c1 공백, c1–c2 XData `Tap`="Tap" | F-026 |
 | 2026-12-02 | `Tap` XData 활용 명령(탭 인식·집계 등) — 필요 시 | F-026 |
+| 2026-12-02 | `Diffuser_Summary` `TypeInfo` 에 NZC·NZW·NZP·TLD·BLD 형식·비고 이름 (현재는 Type 코드 그대로) | F-028 |
+| 2026-12-02 | RoomAA 장비 종류 팬코일·공조장비 — 팬코일 표(냉수 유량·CMM)와 입력 풍량의 대응 방식 결정 필요 (요청파일 정리본 `D:\Dropbox\서울기연_Data\서울기연자료\2026\12-02\26-12-01 송부파일\*.md`) | F-028 |
+| 2026-12-02 | `JArch_Blocks.dwg` 에 `JArch_NZC_ST`·`JArch_NZW_ST`·`JArch_NZP_ST`·`JArch_TLD_ST`·`JArch_BLD_ST` 존재 확인 (Bypoly 배치용) | F-028 |

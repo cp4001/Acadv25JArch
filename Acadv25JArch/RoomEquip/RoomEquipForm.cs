@@ -37,8 +37,15 @@ namespace PipeLoad2
             foreach (var r in rows) cmbEqRoom.Items.Add($"{r.No}. {r.Name}");
             cmbEqType.Items.AddRange(DiffuserInsertCommand.Types);
             cmbEqSys.Items.AddRange(DiffuserInsertCommand.SystemTypes);
+            cmbEqSlot.Items.AddRange(DiffuserInsertCommand.LineSlots);
+            cmbEqWidth.Items.AddRange(DiffuserInsertCommand.LineWidths);
+            cmbEqSlot.SelectedIndex = 0;
+            cmbEqWidth.SelectedIndex = 0;
+            // 타입-3(슬롯)·타입-4(폭)는 라인 디퓨져(TLD/BLD)일 때만
+            cmbEqType.SelectedIndexChanged += (_, _) =>
+                cmbEqSlot.Enabled = cmbEqWidth.Enabled = DiffuserInsertCommand.IsLine(cmbEqType.Text);
             if (cmbEqRoom.Items.Count > 0) cmbEqRoom.SelectedIndex = 0;
-            cmbEqType.SelectedIndex = 0;
+            cmbEqType.SelectedIndex = 0;   // 위 이벤트로 타입-3·4 비활성
             cmbEqSys.SelectedIndex = 0;
             LoadEquip();
             dgvRoom.CellClick += dgvRoom_CellClick;
@@ -127,7 +134,7 @@ namespace PipeLoad2
                                            .OrderByDescending(t => t.Position.Y))
                     {
                         if (!DiffuserInsertCommand.TryParseSpec(t.TextString, out var sp, out _)) continue;
-                        dgvEquip.Rows.Add(room.Name, txtEqKind.Text, sp!.Type, sp.SystemType, sp.Cfm, sp.Count);
+                        AddEquipRow(room.Name, sp!.Type, sp.SystemType, sp.Cfm, sp.Count);
                     }
                 }
                 tr.Commit();
@@ -146,7 +153,11 @@ namespace PipeLoad2
                 return;
             }
             var room = _rooms[cmbEqRoom.SelectedIndex];
-            string spec = $"{txtEqCfm.Text.Trim()},{cmbEqType.Text},{cmbEqSys.Text},{numEqCount.Value}";
+            // 라인 디퓨져는 Type 에 슬롯·폭을 붙인다 (TLD-1S-W19)
+            string type = DiffuserInsertCommand.IsLine(cmbEqType.Text)
+                ? $"{cmbEqType.Text}-{cmbEqSlot.Text}-{cmbEqWidth.Text}"
+                : cmbEqType.Text;
+            string spec = $"{txtEqCfm.Text.Trim()},{type},{cmbEqSys.Text},{numEqCount.Value}";
             if (!DiffuserInsertCommand.TryParseSpec(spec, out var sp, out string reason))
             {
                 MessageBox.Show(this, $"입력 오류: {reason}", "실 / 장비", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -161,7 +172,15 @@ namespace PipeLoad2
                 MessageBox.Show(this, $"추가 실패: {err}", "실 / 장비", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
-            dgvEquip.Rows.Add(room.Name, txtEqKind.Text, sp.Type, sp.SystemType, txtEqCfm.Text.Trim(), sp.Count);
+            AddEquipRow(room.Name, sp.Type, sp.SystemType, txtEqCfm.Text.Trim(), sp.Count);
+        }
+
+        /// <summary>장비 그리드 행 추가 — 라인 Type "TLD-1S-W19" 는 타입-1/3/4 열로 나눠 표시.</summary>
+        private void AddEquipRow(string room, string type, string sys, object cfm, int count)
+        {
+            string[] p = type.Split('-');
+            bool line = p.Length == 3;
+            dgvEquip.Rows.Add(room, txtEqKind.Text, p[0], sys, line ? p[1] : "", line ? p[2] : "", cfm, count);
         }
 
         /// <summary>Spec Text 생성. 성공 시 null, 실패 시 사유.</summary>

@@ -35,6 +35,8 @@ namespace PipeLoad2
             colEqKind = new DataGridViewTextBoxColumn();
             colEqType = new DataGridViewTextBoxColumn();
             colEqSys = new DataGridViewTextBoxColumn();
+            colEqSlot = new DataGridViewTextBoxColumn();
+            colEqWidth = new DataGridViewTextBoxColumn();
             colEqCfm = new DataGridViewTextBoxColumn();
             colEqCount = new DataGridViewTextBoxColumn();
             pnlEquipTop = new Panel();
@@ -46,6 +48,10 @@ namespace PipeLoad2
             cmbEqType = new ComboBox();
             lblEqSys = new Label();
             cmbEqSys = new ComboBox();
+            lblEqSlot = new Label();
+            cmbEqSlot = new ComboBox();
+            lblEqWidth = new Label();
+            cmbEqWidth = new ComboBox();
             lblEqCfm = new Label();
             txtEqCfm = new TextBox();
             lblEqCount = new Label();
@@ -70,7 +76,7 @@ namespace PipeLoad2
             tabMain.Margin = new Padding(4, 5, 4, 5);
             tabMain.Name = "tabMain";
             tabMain.SelectedIndex = 0;
-            tabMain.Size = new Size(1120, 768);
+            tabMain.Size = new Size(1260, 768);
             tabMain.TabIndex = 0;
             // 
             // tabRoom
@@ -198,6 +204,10 @@ namespace PipeLoad2
             pnlEquipTop.Controls.Add(cmbEqType);
             pnlEquipTop.Controls.Add(lblEqSys);
             pnlEquipTop.Controls.Add(cmbEqSys);
+            pnlEquipTop.Controls.Add(lblEqSlot);
+            pnlEquipTop.Controls.Add(cmbEqSlot);
+            pnlEquipTop.Controls.Add(lblEqWidth);
+            pnlEquipTop.Controls.Add(cmbEqWidth);
             pnlEquipTop.Controls.Add(lblEqCfm);
             pnlEquipTop.Controls.Add(txtEqCfm);
             pnlEquipTop.Controls.Add(lblEqCount);
@@ -271,16 +281,46 @@ namespace PipeLoad2
             cmbEqSys.Size = new Size(110, 33);
             cmbEqSys.TabIndex = 2;
             //
+            // lblEqSlot
+            //
+            lblEqSlot.AutoSize = true;
+            lblEqSlot.Location = new Point(620, 15);
+            lblEqSlot.Name = "lblEqSlot";
+            lblEqSlot.Text = "타입-3";
+            //
+            // cmbEqSlot
+            //
+            cmbEqSlot.DropDownStyle = ComboBoxStyle.DropDownList;
+            cmbEqSlot.Location = new Point(620, 50);
+            cmbEqSlot.Name = "cmbEqSlot";
+            cmbEqSlot.Size = new Size(85, 33);
+            cmbEqSlot.TabIndex = 6;
+            //
+            // lblEqWidth
+            //
+            lblEqWidth.AutoSize = true;
+            lblEqWidth.Location = new Point(720, 15);
+            lblEqWidth.Name = "lblEqWidth";
+            lblEqWidth.Text = "타입-4";
+            //
+            // cmbEqWidth
+            //
+            cmbEqWidth.DropDownStyle = ComboBoxStyle.DropDownList;
+            cmbEqWidth.Location = new Point(720, 50);
+            cmbEqWidth.Name = "cmbEqWidth";
+            cmbEqWidth.Size = new Size(85, 33);
+            cmbEqWidth.TabIndex = 7;
+            //
             // lblEqCfm
             //
             lblEqCfm.AutoSize = true;
-            lblEqCfm.Location = new Point(620, 15);
+            lblEqCfm.Location = new Point(820, 15);
             lblEqCfm.Name = "lblEqCfm";
             lblEqCfm.Text = "풍량";
             //
             // txtEqCfm
             //
-            txtEqCfm.Location = new Point(620, 50);
+            txtEqCfm.Location = new Point(820, 50);
             txtEqCfm.Name = "txtEqCfm";
             txtEqCfm.Size = new Size(120, 31);
             txtEqCfm.TabIndex = 3;
@@ -288,13 +328,13 @@ namespace PipeLoad2
             // lblEqCount
             //
             lblEqCount.AutoSize = true;
-            lblEqCount.Location = new Point(755, 15);
+            lblEqCount.Location = new Point(955, 15);
             lblEqCount.Name = "lblEqCount";
             lblEqCount.Text = "개수";
             //
             // numEqCount
             //
-            numEqCount.Location = new Point(755, 50);
+            numEqCount.Location = new Point(955, 50);
             numEqCount.Maximum = new decimal(new int[] { 999, 0, 0, 0 });
             numEqCount.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
             numEqCount.Name = "numEqCount";
@@ -304,7 +344,7 @@ namespace PipeLoad2
             //
             // btnEqAdd
             //
-            btnEqAdd.Location = new Point(909, 42);
+            btnEqAdd.Location = new Point(1109, 42);
             btnEqAdd.Margin = new Padding(4, 5, 4, 5);
             btnEqAdd.Name = "btnEqAdd";
             btnEqAdd.Size = new Size(129, 45);
@@ -318,7 +358,7 @@ namespace PipeLoad2
             dgvEquip.AllowUserToAddRows = false;
             dgvEquip.AllowUserToDeleteRows = false;
             dgvEquip.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dgvEquip.Columns.AddRange(new DataGridViewColumn[] { colEqRoom, colEqKind, colEqType, colEqSys, colEqCfm, colEqCount });
+            dgvEquip.Columns.AddRange(new DataGridViewColumn[] { colEqRoom, colEqKind, colEqType, colEqSys, colEqSlot, colEqWidth, colEqCfm, colEqCount });
             dgvEquip.Dock = DockStyle.Fill;
             dgvEquip.Location = new Point(4, 105);
             dgvEquip.Margin = new Padding(4, 5, 4, 5);
@@ -357,6 +397,20 @@ namespace PipeLoad2
             colEqSys.Name = "colEqSys";
             colEqSys.Width = 120;
             //
+            // colEqSlot
+            //
+            colEqSlot.HeaderText = "타입-3";
+            colEqSlot.MinimumWidth = 8;
+            colEqSlot.Name = "colEqSlot";
+            colEqSlot.Width = 90;
+            //
+            // colEqWidth
+            //
+            colEqWidth.HeaderText = "타입-4";
+            colEqWidth.MinimumWidth = 8;
+            colEqWidth.Name = "colEqWidth";
+            colEqWidth.Width = 90;
+            //
             // colEqCfm
             //
             colEqCfm.HeaderText = "풍량";
@@ -375,7 +429,7 @@ namespace PipeLoad2
             // 
             AutoScaleDimensions = new SizeF(10F, 25F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(1120, 768);
+            ClientSize = new Size(1260, 768);
             Controls.Add(tabMain);
             Margin = new Padding(4, 5, 4, 5);
             Name = "RoomEquipForm";
@@ -417,6 +471,10 @@ namespace PipeLoad2
         private System.Windows.Forms.ComboBox cmbEqType;
         private System.Windows.Forms.Label lblEqSys;
         private System.Windows.Forms.ComboBox cmbEqSys;
+        private System.Windows.Forms.Label lblEqSlot;
+        private System.Windows.Forms.ComboBox cmbEqSlot;
+        private System.Windows.Forms.Label lblEqWidth;
+        private System.Windows.Forms.ComboBox cmbEqWidth;
         private System.Windows.Forms.Label lblEqCfm;
         private System.Windows.Forms.TextBox txtEqCfm;
         private System.Windows.Forms.Label lblEqCount;
@@ -429,5 +487,7 @@ namespace PipeLoad2
         private System.Windows.Forms.DataGridViewTextBoxColumn colEqSys;
         private System.Windows.Forms.DataGridViewTextBoxColumn colEqCfm;
         private System.Windows.Forms.DataGridViewTextBoxColumn colEqCount;
+        private System.Windows.Forms.DataGridViewTextBoxColumn colEqSlot;
+        private System.Windows.Forms.DataGridViewTextBoxColumn colEqWidth;
     }
 }

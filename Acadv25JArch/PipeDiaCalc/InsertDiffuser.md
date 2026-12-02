@@ -9,6 +9,7 @@ tags:
 > 클래스: `PipeLoad2.DiffuserInsertCommand.Cmd_InsertDiffuser`
 > 최종 업데이트: 2026-10-04 (`Diffuser_Summary` 덕트기구일람표 명령 추가)
 > 이전: 2026-09-23 (`_ST` 블럭 + `SystemType` 속성 · 선정표 32행 · `Insert_Diffuser_Bypoly` 추가 · Bypoly 배치 원점을 Poly 좌측 기준으로)
+> **2026-12-02 F-028**: Type 확장 — 노즐 `NZC`·`NZW`·`NZP`, 라인 `TLD`·`BLD`(Spec Text Type 은 `TLD-1S-W19` 처럼 슬롯 1S/2S·폭 W19/W25 조합, SIZE = 폭). 선정표에 노즐 29행·라인 24행 추가(선정 규칙 동일, 원본: 요청파일 `디퓨져,팬코일 장비배치 탭 업데이트 요청파일.xlsx`). `Insert_Diffuser` 키워드는 라인 제외 7종, `Diffuser_Spec`·`Insert_Diffuser_Bypoly` 는 전체. 라인 블럭 이름은 앞부분만(`JArch_TLD_ST`). 아래 본문의 4종·32행 서술은 F-028 이전 기준
 > 그 전: 2026-09-22 (`SystemType` 입력 · `Diffuser_Spec` 명령 · 지정 Text 표시 스타일 · 입력 순서 CFM→Type→SystemType→개수)
 
 ---

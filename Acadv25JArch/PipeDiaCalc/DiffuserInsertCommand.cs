@@ -67,9 +67,79 @@ namespace PipeLoad2
             new("SAD", "460x460", 300,  800, 1200, 2400),
             new("SAD", "620x620", 350, 1100, 1800, 2930),
             new("SAD", "620x620", 375, 1250, 2000, 3300),
+
+            // 노즐 디퓨져 (2026-12-02 F-028, 요청파일 「노즐디퓨져 결정표 (2)」 두 번째 표)
+            new("NZC", "105A",   75,   30,   50,   75),
+            new("NZC", "138A",  100,   50,   85,  125),
+            new("NZC", "165A",  125,   80,  135,  195),
+            new("NZC", "205A",  150,  120,  200,  290),
+            new("NZC", "240A",  200,  210,  350,  510),
+            new("NZC", "305A",  250,  330,  550,  800),
+            new("NZC", "355A",  300,  475,  790, 1150),
+            new("NZC", "410A",  350,  650, 1080, 1570),
+            new("NZC", "460A",  400,  850, 1410, 2050),
+            new("NZC", "510A",  450, 1080, 1800, 2610),
+            new("NZC", "560A",  500, 1330, 2220, 3220),
+
+            new("NZW", "230A",  200,  210,  350,  510),
+            new("NZW", "280A",  250,  330,  550,  800),
+            new("NZW", "330A",  300,  475,  790, 1150),
+            new("NZW", "380A",  350,  650, 1080, 1570),
+            new("NZW", "430A",  400,  850, 1410, 2050),
+            new("NZW", "480A",  450, 1080, 1800, 2610),
+            new("NZW", "530A",  500, 1330, 2220, 3220),
+
+            new("NZP", "PK-3",   75,   30,   50,   75),
+            new("NZP", "PK-4",  100,   50,   85,  125),
+            new("NZP", "PK-5",  125,   80,  135,  195),
+            new("NZP", "PK-6",  150,  120,  200,  290),
+            new("NZP", "PK-8",  200,  210,  350,  510),
+            new("NZP", "PK-10", 250,  330,  550,  800),
+            new("NZP", "PK-12", 300,  475,  790, 1150),
+            new("NZP", "PK-14", 350,  650, 1080, 1570),
+            new("NZP", "PK-16", 400,  850, 1410, 2050),
+            new("NZP", "PK-18", 450, 1080, 1800, 2610),
+            new("NZP", "PK-20", 500, 1330, 2220, 3220),
+
+            // 라인 디퓨져 (F-028) — Type = "{TLD|BLD}-{1S|2S}-{W19|W25}", Size = W19/W25(폭). 같은 ND 행이 2개씩 있음(원본 표 그대로)
+            new("TLD-1S-W19", "W19", 100,   30,   50,   80),
+            new("TLD-1S-W19", "W19", 125,   40,   70,  110),
+            new("TLD-1S-W19", "W19", 125,   50,   90,  140),
+            new("TLD-1S-W25", "W25", 125,   45,   80,  125),
+            new("TLD-1S-W25", "W25", 150,   60,  110,  170),
+            new("TLD-1S-W25", "W25", 150,   75,  140,  215),
+            new("TLD-2S-W19", "W19", 125,   60,  105,  165),
+            new("TLD-2S-W19", "W19", 150,   80,  140,  220),
+            new("TLD-2S-W19", "W19", 150,  100,  180,  275),
+            new("TLD-2S-W25", "W25", 150,   90,  160,  250),
+            new("TLD-2S-W25", "W25", 200,  125,  220,  340),
+            new("TLD-2S-W25", "W25", 200,  155,  280,  430),
+            new("BLD-1S-W19", "W19", 100,   40,   65,   95),
+            new("BLD-1S-W19", "W19", 125,   55,   90,  130),
+            new("BLD-1S-W19", "W19", 125,   70,  115,  165),
+            new("BLD-1S-W25", "W25", 125,   55,   85,  130),
+            new("BLD-1S-W25", "W25", 150,   75,  120,  175),
+            new("BLD-1S-W25", "W25", 150,   95,  150,  220),
+            new("BLD-2S-W19", "W19", 125,   75,  125,  185),
+            new("BLD-2S-W19", "W19", 150,  100,  170,  250),
+            new("BLD-2S-W19", "W19", 150,  125,  215,  315),
+            new("BLD-2S-W25", "W25", 150,  110,  180,  265),
+            new("BLD-2S-W25", "W25", 200,  150,  250,  360),
+            new("BLD-2S-W25", "W25", 200,  190,  315,  455),
         };
 
-        internal static readonly string[] Types = { "RPD", "SPD", "RAD", "SAD" };
+        // 설비타입-1 (RoomAA 장비 탭 콤보). TLD/BLD 는 라인 디퓨져 — 슬롯·폭을 붙인 조합이 실제 Type
+        internal static readonly string[] Types = { "RPD", "SPD", "RAD", "SAD", "NZC", "NZW", "NZP", "TLD", "BLD" };
+        internal static readonly string[] LineBases = { "TLD", "BLD" };
+        internal static readonly string[] LineSlots = { "1S", "2S" };     // 설비타입-3
+        internal static readonly string[] LineWidths = { "W19", "W25" };  // 설비타입-4
+
+        /// <summary>Spec Text·선정표에 쓰는 Type — 라인은 "TLD-1S-W19" 처럼 조합 (Types·Line* 뒤에 선언: 정적 초기화 순서).</summary>
+        internal static readonly string[] SpecTypes = Types.Where(t => !IsLine(t))
+            .Concat(from b in LineBases from s in LineSlots from w in LineWidths select $"{b}-{s}-{w}")
+            .ToArray();
+
+        internal static bool IsLine(string type) => LineBases.Contains(type);
 
         // 급기(Supply) / 환기(Return) / 배기(Exhaust) / 외기(Outdoor Air)
         internal static readonly string[] SystemTypes = { "SA", "RA", "EA", "OA" };
@@ -105,7 +175,7 @@ namespace PipeLoad2
 
             // 2. Type
             var pko = new PromptKeywordOptions("\n디퓨저 Type 을 선택하세요");
-            foreach (var t in Types) pko.Keywords.Add(t);
+            foreach (var t in Types.Where(t => !IsLine(t))) pko.Keywords.Add(t);   // 라인 디퓨져는 RoomAA → Bypoly 경로로만
             pko.Keywords.Default = Types[0];
             pko.AllowNone = true;
             PromptResult pkr = ed.GetKeywords(pko);
@@ -278,10 +348,10 @@ namespace PipeLoad2
                 return false;
             }
 
-            string? matchedType = Types.FirstOrDefault(t => t.Equals(typeStr, StringComparison.OrdinalIgnoreCase));
+            string? matchedType = SpecTypes.FirstOrDefault(t => t.Equals(typeStr, StringComparison.OrdinalIgnoreCase));
             if (matchedType == null)
             {
-                reason = $"Type '{typeStr}' 는 [{string.Join("/", Types)}] 중 하나여야 합니다";
+                reason = $"Type '{typeStr}' 는 [{string.Join("/", SpecTypes)}] 중 하나여야 합니다";
                 return false;
             }
 
@@ -301,6 +371,9 @@ namespace PipeLoad2
             spec = new SpecText(cfm, matchedType, matchedSys, cnt);
             return true;
         }
+
+        /// <summary>블럭 이름 "JArch_{Type}_ST" — 라인 조합 Type 은 앞부분만 (TLD-1S-W19 → JArch_TLD_ST).</summary>
+        private static string BlockName(string type) => BlockPrefix + type.Split('-')[0] + BlockSuffix;
 
         /// <summary>한 대당 풍량 이상인 최소 표준풍량 행. 최대치를 넘으면 최대 행 + exceeded=true.</summary>
         private static DiffuserSpec SelectSpec(string type, double perUnit, out bool exceeded)
@@ -448,7 +521,7 @@ namespace PipeLoad2
             if (plans.Count == 0) return;
 
             // 3. 필요한 블럭 정의를 참조 도면에서 가져온다 (Transaction 밖, Type 별 1회)
-            foreach (string name in plans.Select(p => BlockPrefix + p.Spec.Type + BlockSuffix).Distinct())
+            foreach (string name in plans.Select(p => BlockName(p.Spec.Type)).Distinct())
                 if (!JArchBlockLibrary.Import(db, ed, name)) return;
 
             // 4. 배치
@@ -462,7 +535,7 @@ namespace PipeLoad2
                 {
                     double perUnit = sp.Cfm / sp.Count;
                     DiffuserSpec spec = SelectSpec(sp.Type, perUnit, out bool exceeded);
-                    string blockName = BlockPrefix + sp.Type + BlockSuffix;
+                    string blockName = BlockName(sp.Type);
 
                     if (exceeded)
                         ed.WriteMessage($"\n[경고] 한 대당 {perUnit:0.#} CMH 는 {sp.Type} 최대 표준풍량({spec.StdCmh})을 초과합니다. 최대 사이즈로 배치합니다.");
