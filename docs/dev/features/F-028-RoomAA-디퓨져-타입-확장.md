@@ -5,7 +5,8 @@
 | 상태 | 완료 |
 | 규모 | M |
 | 요청일 / 완료일 | 2026-12-02 / 2026-12-02 |
-| 커밋 | |
+| 커밋 | `718a959` |
+| Confluence | `18644993` (131081 하위), `131081` v30 (RoomAA·Insert_Diffuser·Bypoly·Diffuser_Spec 행), InsertDiffuser `66025` v6 (F-028 메모) |
 
 ## 요청 (원문 그대로)
 
