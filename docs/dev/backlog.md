@@ -22,4 +22,3 @@
 | 2026-12-02 | `Tap` XData 활용 명령(탭 인식·집계 등) — 필요 시 | F-026 |
 | 2026-12-02 | `Diffuser_Summary` `TypeInfo` 에 NZC·NZW·NZP·TLD·BLD 형식·비고 이름 (현재는 Type 코드 그대로) | F-028 |
 | 2026-12-02 | RoomAA 장비 종류 팬코일·공조장비 — 팬코일 표(냉수 유량·CMM)와 입력 풍량의 대응 방식 결정 필요 (요청파일 정리본 `D:\Dropbox\서울기연_Data\서울기연자료\2026\12-02\26-12-01 송부파일\*.md`) | F-028 |
-| 2026-12-02 | `JArch_Blocks.dwg` 에 `JArch_NZC_ST`·`JArch_NZW_ST`·`JArch_NZP_ST`·`JArch_TLD_ST`·`JArch_BLD_ST` 존재 확인 (Bypoly 배치용) | F-028 |

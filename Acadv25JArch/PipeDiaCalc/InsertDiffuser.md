@@ -290,7 +290,7 @@ XData `Room` 을 가진 Poly 를 선택하면 **그 안의 Spec Text**(§7 `Diff
 |---|---|
 | ① | `ed.SelectAll(MakeFilterTypesRegs("TEXT", "Diffuser"))` — 도면 전체의 Spec Text 수집. **Transaction 밖**. 하나도 없으면 오류 후 종료 |
 | ② | Transaction A(읽기) — `MakeFilterTypesRegs("LWPOLYLINE", "Room")` 로 Poly 선택 → Poly 별 센터·내부 Text 파싱 → **배치 계획 목록**(원점, Spec) 작성 |
-| ③ | `JArchBlockLibrary.Import` — 계획에 나온 **Type 별 1회**. **Transaction 밖**([[JArchBlockLibrary]] 요구사항) |
+| ③ | `JArchBlockLibrary.Import` — 계획에 나온 **Type 별 1회**. **Transaction 밖**([[JArchBlockLibrary]] 요구사항) — 가져오지 못한 블럭은 이유 출력 후 **그 블럭을 쓰는 항목만 건너뛰고**(`[건너뜀] 2600,NZC,SA,3 — 블럭 'JArch_NZC_ST' 없음`) 나머지는 배치, 완료 메시지에 건너뜀 개수 (2026-12-09 F-029 — 전에는 하나라도 실패하면 명령 종료) |
 | ④ | Transaction B(쓰기) — 계획대로 `PlaceRow` 호출 |
 
 `ed.SelectAll` 은 뷰포트와 무관하므로 `SelectCrossingWindow` 처럼 Zoom fit 이 필요 없다. 계획 단계에서 **좌표·값만 복사**해 두므로 Transaction A 를 닫은 뒤에도 stale 참조 문제가 없다(`DuctNode.Line` 전례 참고).

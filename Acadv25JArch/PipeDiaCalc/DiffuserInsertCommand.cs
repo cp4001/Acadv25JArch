@@ -521,10 +521,13 @@ namespace PipeLoad2
             if (plans.Count == 0) return;
 
             // 3. 필요한 블럭 정의를 참조 도면에서 가져온다 (Transaction 밖, Type 별 1회)
+            //    가져오지 못한 블럭은 Import 가 이유를 출력 → 그 블럭을 쓰는 항목만 건너뛰고 나머지는 배치 (F-029)
+            var missing = new HashSet<string>();
             foreach (string name in plans.Select(p => BlockName(p.Spec.Type)).Distinct())
-                if (!JArchBlockLibrary.Import(db, ed, name)) return;
+                if (!JArchBlockLibrary.Import(db, ed, name)) missing.Add(name);
 
             // 4. 배치
+            int skipped = 0;
             using (Transaction tr = db.TransactionManager.StartTransaction())
             {
                 var bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
@@ -533,9 +536,16 @@ namespace PipeLoad2
 
                 foreach (var (origin, sp) in plans)
                 {
+                    string blockName = BlockName(sp.Type);
+                    if (missing.Contains(blockName))
+                    {
+                        ed.WriteMessage($"\n[건너뜀] {sp.Cfm},{sp.Type},{sp.SystemType},{sp.Count} — 블럭 '{blockName}' 없음");
+                        skipped++;
+                        continue;
+                    }
+
                     double perUnit = sp.Cfm / sp.Count;
                     DiffuserSpec spec = SelectSpec(sp.Type, perUnit, out bool exceeded);
-                    string blockName = BlockName(sp.Type);
 
                     if (exceeded)
                         ed.WriteMessage($"\n[경고] 한 대당 {perUnit:0.#} CMH 는 {sp.Type} 최대 표준풍량({spec.StdCmh})을 초과합니다. 최대 사이즈로 배치합니다.");
@@ -548,7 +558,7 @@ namespace PipeLoad2
                 tr.Commit();
             }
 
-            ed.WriteMessage($"\n{plans.Count}개 항목 배치 완료.");
+            ed.WriteMessage($"\n{plans.Count - skipped}개 항목 배치 완료" + (skipped > 0 ? $", {skipped}개 건너뜀 (블럭 없음)." : "."));
         }
     }
 }
