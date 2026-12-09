@@ -6,7 +6,7 @@
 | 규모 | M |
 | 요청일 / 완료일 | 2026-12-02 / 2026-12-02 |
 | 커밋 | `718a959` |
-| Confluence | `18644993` (131081 하위), `131081` v30 (RoomAA·Insert_Diffuser·Bypoly·Diffuser_Spec 행), InsertDiffuser `66025` v6 (F-028 메모) |
+| Confluence | `18644993` (131081 하위), `131081` v30 (RoomAA·Insert_Diffuser·Bypoly·Diffuser_Spec 행), InsertDiffuser `66025` v7 (F-028 메모 + §3 노즐·라인 표) |
 
 ## 요청 (원문 그대로)
 
@@ -46,6 +46,7 @@
 |---|---|
 | `Acadv25JArch/PipeDiaCalc/DiffuserInsertCommand.cs` | `Types` 9종 + `LineBases`·`LineSlots`·`LineWidths`·`SpecTypes`(라인 조합 8개)·`IsLine`. 선정표에 노즐·라인 행. `TryParseSpec` 은 `SpecTypes` 로 검증. `Insert_Diffuser` 키워드는 라인 제외. Bypoly 블럭 이름 `BlockName()` |
 | `Acadv25JArch/RoomEquip/RoomEquipForm.Designer.cs` | `lblEqSlot`·`cmbEqSlot`·`lblEqWidth`·`cmbEqWidth`(620·720) 추가, 풍량·개수·+ADD 200 오른쪽 이동, 그리드 `colEqSlot`·`colEqWidth`, 폼·탭 폭 1260 |
+| `Acadv25JArch/PipeDiaCalc/InsertDiffuser.md` | 머리말 F-028 메모, §3 선정표 85행 — 「2026-12-02 추가」 노즐 29행·라인 24행 표 |
 | `Acadv25JArch/RoomEquip/RoomEquipForm.cs` | 타입-3·4 콤보 채움·활성 전환, +ADD 시 라인 Type 조합, `AddEquipRow`(라인 Type 을 열로 분리) |
 
 ## 검증 결과
