@@ -29,17 +29,18 @@ namespace PipeLoad2
 
             try
             {
-                // 1. Line + Block 통합 선택 (필터: LINE, INSERT)
+                // 1. Line + Leaf Poly + Block 통합 선택 (필터: LINE, LWPOLYLINE, INSERT)
                 TypedValue[] filter =
                 {
                     new TypedValue((int)DxfCode.Operator, "<OR"),
                     new TypedValue((int)DxfCode.Start,    "LINE"),
+                    new TypedValue((int)DxfCode.Start,    "LWPOLYLINE"),
                     new TypedValue((int)DxfCode.Start,    "INSERT"),
                     new TypedValue((int)DxfCode.Operator, "OR>")
                 };
                 var selFilter = new SelectionFilter(filter);
                 var selOpts   = new PromptSelectionOptions
-                { MessageForAdding = "\nLine + 디퓨져 Block 들을 선택하세요: " };
+                { MessageForAdding = "\nLine(Leaf 는 Poly 가능) + 디퓨져 Block 들을 선택하세요: " };
                 var psr = ed.GetSelection(selOpts, selFilter);
                 if (psr.Status != PromptStatus.OK) return;
 
@@ -54,6 +55,7 @@ namespace PipeLoad2
                 string rootLayer;
                 string rootHandle;
                 var lineEndpoints   = new List<(string handle, Point3d s, Point3d e)>();
+                var polyPaths       = new Dictionary<string, Point3dCollection>();
                 var cmhBlockHandles = new HashSet<string>();
                 using (var trPre = db.TransactionManager.StartTransaction())
                 {
@@ -65,15 +67,19 @@ namespace PipeLoad2
                     foreach (var id in psr.Value.GetObjectIds())
                     {
                         var ent = trPre.GetObject(id, OpenMode.ForRead) as Entity;
-                        if (ent is Line ln && ln.Layer == rootLayer)
-                            lineEndpoints.Add((ln.Handle.ToString(), ln.StartPoint, ln.EndPoint));
+                        if (ent is Curve c && DuctTreeBuilder.IsDuctCurve(c) && c.Layer == rootLayer)
+                        {
+                            lineEndpoints.Add((c.Handle.ToString(), c.StartPoint, c.EndPoint));
+                            if (c is Polyline pl)
+                                polyPaths[pl.Handle.ToString()] = DuctTreeBuilder.GetPolyPath(pl);
+                        }
                         else if (ent is BlockReference br && DuctTreeBuilder.HasCmh(br))
                             cmhBlockHandles.Add(br.Handle.ToString());
                     }
                     trPre.Commit();
                 }
 
-                ed.WriteMessage($"\n[Pre] rootLayer={rootLayer}, lines={lineEndpoints.Count}, CMH blocks={cmhBlockHandles.Count}");
+                ed.WriteMessage($"\n[Pre] rootLayer={rootLayer}, lines={lineEndpoints.Count - polyPaths.Count}, polys={polyPaths.Count}, CMH blocks={cmhBlockHandles.Count}");
 
                 // 3.5. Zoom fit — 선택 Entity 전체가 화면에 보이도록
                 // (SelectFence 가 뷰포트 범위 기준이므로 분석 전 필수)
@@ -81,7 +87,7 @@ namespace PipeLoad2
 
                 // 4. Tree 분석 → Leaf Line 중간점~tp 구간 Fence 로 CMH Block 매핑
                 var blockToLine = DuctTreeBuilder.MapLeafTerminalsToCmhBlocks(
-                    ed, rootHandle, lineEndpoints, cmhBlockHandles);
+                    ed, rootHandle, lineEndpoints, polyPaths, cmhBlockHandles);
 
                 // 5. Main Transaction — Entity 재취득 (CMH 없는 Block 은 제외)
                 using (var tr = db.TransactionManager.StartTransaction())
@@ -91,8 +97,8 @@ namespace PipeLoad2
 
                     var lines = psr.Value.GetObjectIds()
                         .Select(id => tr.GetObject(id, OpenMode.ForRead) as Entity)
-                        .OfType<Line>()
-                        .Where(l => l.Layer == rootLine.Layer)
+                        .OfType<Curve>()
+                        .Where(c => DuctTreeBuilder.IsDuctCurve(c) && c.Layer == rootLine.Layer)
                         .ToList();
 
                     var blocks = psr.Value.GetObjectIds()
@@ -111,6 +117,8 @@ namespace PipeLoad2
                     int totalDiffuser = builder.CountBlockNodes(rootNode);
                     int totalLines    = builder.CountLineNodes(rootNode);
                     ed.WriteMessage($"\n[DuctTree] Line: {totalLines}개, Diffuser: {totalDiffuser}개, Root 총 풍량: {rootNode.Load:F1} CMH");
+                    if (totalLines < lines.Count)
+                        ed.WriteMessage($"\n[DuctTree] ⚠ 트리에 포함되지 않은 Line/Poly {lines.Count - totalLines}개 (Poly 뒤에 이어진 선은 탐색하지 않음)");
 
                     tr.Commit();
 
@@ -123,6 +131,95 @@ namespace PipeLoad2
             {
                 ed.WriteMessage($"\n오류: {ex.Message}");
             }
+        }
+
+        /// <summary>
+        /// DUCTTREE 가 만든 덕트 Line/Poly 1개를 선택해 XData "a"/"b" 를 수정 (F-020).
+        /// 선택 필터: LINE·LWPOLYLINE + XData "a". 1개 선택 즉시 a → b 입력 (기본값 = 현재 값).
+        /// "Disp" 가 있으면 "{a}x{b}" 부분만 바꾸고 "[Total_CMH]" 꼬리는 유지 (TTG 라벨 갱신).
+        /// </summary>
+        [CommandMethod("Duct_Edit")]
+        public void Cmd_DuctEdit()
+        {
+            Document doc = Application.DocumentManager.MdiActiveDocument;
+            Database db  = doc.Database;
+            Editor   ed  = doc.Editor;
+
+            try
+            {
+                // 1. 선택 — Editor 선택은 Transaction 밖, 1개 선택 즉시 진행
+                var pso = new PromptSelectionOptions
+                {
+                    MessageForAdding = "\n수정할 덕트 Line 선택: ",
+                    SingleOnly = true,
+                    SinglePickInSpace = true
+                };
+                PromptSelectionResult psr = ed.GetSelection(pso, JSelFilter.MakeFilterTypesRegs("LINE,LWPOLYLINE", "a"));
+                if (psr.Status != PromptStatus.OK) return;
+                ObjectId id = psr.Value.GetObjectIds()[0];
+
+                // 2. 현재 값 읽기
+                string? curA, curB, disp;
+                using (Transaction tr = db.TransactionManager.StartTransaction())
+                {
+                    var ent = (Entity)tr.GetObject(id, OpenMode.ForRead);
+                    curA = JXdata.GetXdata(ent, "a");
+                    curB = JXdata.GetXdata(ent, "b");
+                    disp = JXdata.GetXdata(ent, "Disp");
+                    tr.Commit();
+                }
+                ed.WriteMessage($"\n현재: a={curA ?? "-"}, b={curB ?? "-"}");
+
+                // 3. 입력 (Transaction 밖)
+                int? a = PromptSize(ed, "a(폭)", curA);
+                if (a == null) return;
+                int? b = PromptSize(ed, "b(높이)", curB);
+                if (b == null) return;
+
+                // 4. 기록
+                using (Transaction tr = db.TransactionManager.StartTransaction())
+                {
+                    tr.CheckRegName("a");
+                    tr.CheckRegName("b");
+                    tr.CheckRegName("Duct");
+                    tr.CheckRegName("Spec");
+                    var ent = (Entity)tr.GetObject(id, OpenMode.ForWrite);
+                    JXdata.SetXdata(ent, "a", a.Value.ToString());
+                    JXdata.SetXdata(ent, "b", b.Value.ToString());
+                    // DUCTTREE Apply 와 같은 형식 (F-022)
+                    JXdata.SetXdata(ent, "Duct", "D");
+                    JXdata.SetXdata(ent, "Spec", $"{a}*{b}");
+                    if (!string.IsNullOrEmpty(disp))
+                    {
+                        int k = disp.IndexOf('[');
+                        string tail = k >= 0 ? disp.Substring(k) : "";
+                        JXdata.SetXdata(ent, "Disp", $"{a}x{b}{tail}");
+                    }
+                    tr.Commit();
+                }
+                ed.WriteMessage($"\nDuct_Edit: a={a}, b={b} 수정 완료");
+            }
+            catch (System.Exception ex)
+            {
+                ed.WriteMessage($"\n오류: {ex.Message}");
+            }
+        }
+
+        /// <summary>양의 정수 입력. 현재 값이 숫자면 기본값(Enter=유지). Esc → null.</summary>
+        private static int? PromptSize(Editor ed, string label, string? cur)
+        {
+            var pio = new PromptIntegerOptions($"\n{label} 입력: ")
+            {
+                AllowNegative = false,
+                AllowZero = false
+            };
+            if (int.TryParse(cur, out int def))
+            {
+                pio.DefaultValue = def;
+                pio.UseDefaultValue = true;
+            }
+            var pr = ed.GetInteger(pio);
+            return pr.Status == PromptStatus.OK ? pr.Value : null;
         }
 
         /// <summary>

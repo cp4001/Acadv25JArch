@@ -17,7 +17,29 @@ AutoCAD 2025 .NET 플러그인 — 건축 실·면적 집계, 급수/FCU 배관 
 | [F-004](features/F-004-Insert_Duct_Size.md) | Insert_Duct_Size — Tree Line 중앙에 axb 사이즈 Text | S | 2026-10-29 | 2026-10-29 | 완료 |
 | [F-005](features/F-005-Duct_tag.md) | Duct_tag — 지시선 + 덕트 사이즈 Text 태그 | S | 2026-10-29 | 2026-10-29 | 완료 |
 | [F-006](features/F-006-Duct_tag-크기조정.md) | Duct_tag — 글자 0.8a, 수평 꺾은선 a/2, 글자 앞 공백 | S | 2026-10-29 | 2026-10-29 | 완료 |
-| [F-007](features/F-007-Duct_ToRevit.md) | AutoCAD → Revit 덕트 생성 (Duct_ToRevit) | M | 2026-11-06 | | 보류 (브랜치 `F-007`) |
+| [F-007](features/F-007-Duct_ToRevit.md) | AutoCAD → Revit 덕트 생성 (Duct_ToRevit) | M | 2026-11-06 | | 진행중 (master 병합 2026-12-14, 실연동 미확인) |
+| [F-008](features/F-008-DuctTree-Poly-Leaf.md) | DuctTree Leaf 단 Polyline 지원 | M | 2026-11-07 | 2026-11-07 | 완료 |
+| [F-009](features/F-009-To_Group-Poly.md) | To_Group — Poly 지원, 미리 선택 반영 | S | 2026-11-07 | 2026-11-07 | 완료 |
+| [F-010](features/F-010-Duct-Size-Group.md) | Insert_Duct_Size·Duct_tag — XData Group 표시 | S | 2026-11-07 | 2026-11-07 | 완료 |
+| [F-011](features/F-011-To_Group-Tree필터.md) | To_Group — XData Tree 선택 필터 | S | 2026-11-07 | 2026-11-07 | 완료 |
+| [F-012](features/F-012-RoomAA.md) | RoomAA — 실/장비 탭 Form (실 탭) | M | 2026-11-07 | 2026-11-07 | 완료 |
+| [F-013](features/F-013-RoomAA-장비탭.md) | RoomAA 장비 탭 — +ADD 로 Diffuser Spec Text 생성 | M | 2026-11-13 | 2026-11-13 | 완료 |
+| [F-014](features/F-014-RoomAA-층열.md) | RoomAA 실 탭 — 층(colFloor) 열, XData Floor 읽기 전용 | S | 2026-11-16 | 2026-11-16 | 완료 |
+| [F-015](features/F-015-RoomAA-실명클릭-Pan.md) | RoomAA 실 탭 — 실명 클릭 시 Poly 화면 중앙 이동(배율 유지) | S | 2026-11-16 | 2026-11-16 | 완료 |
+| [F-016](features/F-016-CSS-XData필터제거.md) | CSS — XData 필터 제거, 1개 선택 후 바로 진행 | S | 2026-11-16 | 2026-11-16 | 완료 |
+| [F-017](features/F-017-CSS-레이어제한.md) | CSS — 시작 Entity 와 같은 레이어만 추적 | S | 2026-11-16 | 2026-11-16 | 완료 |
+| [F-018](features/F-018-CSS-전체탐색-양방향T분기.md) | CSS — 화면 밖 체인 추적(SelectAll) + T분기 양방향 | S | 2026-11-16 | 2026-11-16 | 완료 |
+| [F-019](features/F-019-ss1-전체탐색-Transaction밖선택.md) | ss1 — 화면 밖 Base 처리(SelectAll) + Editor 선택 Transaction 밖 | S | 2026-11-17 | 2026-11-17 | 완료 |
+| [F-020](features/F-020-Duct_Edit.md) | Duct_Edit — 덕트 Line 1개 선택 후 a·b 수정 | S | 2026-11-20 | 2026-11-20 | 완료 |
+| [F-021](features/F-021-PLVM-줌-수정.md) | PLVM 줌 수정 — ZoomToEntities DCS 변환 + 노드 클릭 판정 확대 | S | 2026-11-23 | 2026-11-23 | 완료 |
+| [F-022](features/F-022-DuctTree-Duct-Spec-XData.md) | DUCTTREE Apply — XData `Duct`="D"·`Spec`="{a}*{b}" 추가 | S | 2026-11-23 | 2026-11-24 | 완료 |
+| [F-023](features/F-023-To_Floor-정비.md) | To_Floor 정비 — 취소 시 중단, 안내문, 기록 개수 | S | 2026-11-28 | 2026-11-28 | 완료 |
+| [F-024](features/F-024-RoomAA-실명클릭-임시원.md) | RoomAA 실명 클릭 — Poly 중심에 임시 Circle 표시 | S | 2026-12-01 | 2026-12-01 | 완료 |
+| [F-025](features/F-025-RoomAA-겹친-Poly-Spec-귀속.md) | RoomAA — 겹친 Poly 의 Spec Text 를 가장 작은 실에만 귀속 | S | 2026-12-01 | 2026-12-01 | 완료 |
+| [F-026](features/F-026-Duct_C22.md) | Duct_C22 — Duct_C2 외곽선 + aa 를 B2 까지 연장, cc 탭(c1–c2) XData Tap | S | 2026-12-02 | 2026-12-02 | 완료 |
+| [F-027](features/F-027-Duct_C11.md) | Duct_C11 — Duct_C1 외곽선 + aa 를 x1 까지 연장, bb/cc 탭 XData Tap | S | 2026-12-02 | 2026-12-02 | 완료 |
+| [F-028](features/F-028-RoomAA-디퓨져-타입-확장.md) | RoomAA 장비 탭 — 디퓨져 타입 확장(노즐·라인) + 선정표 추가 | M | 2026-12-02 | 2026-12-02 | 완료 |
+| [F-029](features/F-029-Bypoly-블럭없음-건너뜀.md) | Insert_Diffuser_Bypoly — 블럭 없는 항목만 건너뛰고 계속 | S | 2026-12-09 | 2026-12-09 | 완료 |
 
 ## 이관 전 이력
 

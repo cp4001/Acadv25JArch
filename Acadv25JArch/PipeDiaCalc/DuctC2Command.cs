@@ -27,7 +27,17 @@ namespace PipeLoad2
         private const string OutlineLayer = "Duct_OutLine";
 
         [CommandMethod("Duct_C2", CommandFlags.UsePickSet)]
-        public void Cmd_DuctC2()
+        public void Cmd_DuctC2() => Run(tapMode: false);
+
+        /// <summary>
+        /// Duct_C22 — Duct_C2 와 같은 외곽선 10선. 중심선만 다르게 처리:
+        /// Green 연장 2선(X–B1, B1–B2) 대신 aa 의 X측 끝점을 B2 로 연장,
+        /// cc 는 X–c1 없이 c1–c2(탭) 신규 + 원본 X측 끝점 c2 이동, 탭 Line 에 XData "Tap"="Tap".
+        /// </summary>
+        [CommandMethod("Duct_C22", CommandFlags.UsePickSet)]
+        public void Cmd_DuctC22() => Run(tapMode: true);
+
+        private void Run(bool tapMode)
         {
             Document doc = Application.DocumentManager.MdiActiveDocument;
             Database db = doc.Database;
@@ -42,7 +52,7 @@ namespace PipeLoad2
                     if (!PickLine(ed, tr, "동일선상 기준선(bb)을 선택하세요?", out Line bb)) return;
                     if (!PickLine(ed, tr, "직각 기준선(cc)을 선택하세요?", out Line cc)) return;
 
-                    if (!TryApply(tr, db, aa, bb, cc, out string message))
+                    if (!TryApply(tr, db, aa, bb, cc, tapMode, out string message))
                     {
                         ed.WriteMessage("\n" + message);
                         return;
@@ -64,7 +74,11 @@ namespace PipeLoad2
         /// 대화형 선택 없이 Line 객체를 직접 받아 검증~계산~생성까지 처리 — DuctTreeOutlineCommand 등에서 재사용.
         /// 검증 실패 시 false 반환(엔티티 생성 없음, Transaction 은 변경 없음), 성공 시 true + 결과 메시지.
         /// </summary>
-        public bool TryApply(Transaction tr, Database db, Line aa, Line bb, Line cc, out string message)
+        public bool TryApply(Transaction tr, Database db, Line aa, Line bb, Line cc, out string message) =>
+            TryApply(tr, db, aa, bb, cc, tapMode: false, out message);
+
+        /// <summary>tapMode=true 면 Duct_C22 방식(aa 를 B2 까지 연장, cc 는 X–c1 없이 c1–c2 탭 + XData Tap).</summary>
+        private bool TryApply(Transaction tr, Database db, Line aa, Line bb, Line cc, bool tapMode, out string message)
         {
             message = "";
 
@@ -183,15 +197,34 @@ namespace PipeLoad2
             // [8.4장] 레이어 준비
             tr.CreateLayer(OutlineLayer, Yellow, LineWeight.ByLayer);
 
-            // [7.2장] Green(aa) 연장 2선 생성 (원본 유지, aa 속성·XData 승계)
-            CreateBranchSegment(tr, btr, db, X, B1, aa);
-            CreateBranchSegment(tr, btr, db, B1, B2, aa);
+            string tapNote = "";
+            if (tapMode)
+            {
+                // Duct_C22: aa 원본의 X측 끝점을 B2 로 연장 (연장 2선 없음)
+                MoveEnd(aa, X, B2);
+                MoveEnd(bb, X, B2);
 
-            // [7.2장] Red(bb) X측 끝점을 B2 로 이동 (분할 없음)
-            MoveEnd(bb, X, B2);
+                // cc: X–c1 없음. c1–c2 탭 Line(cc 승계 + XData Tap) + 원본 X측 끝점 c2 이동
+                tr.ChecRegNames(db, "Tap");
+                Line tap = CreateBranchSegment(tr, btr, db, c1, c2, cc);
+                JXdata.SetXdata(tap, "Tap", "Tap");
+                // arx 는 라이선스 차단 시 기록 없이 성공 반환 → 되읽어 확인
+                if (JXdata.GetXdata(tap, "Tap") != "Tap")
+                    tapNote = " ⚠ 탭 XData \"Tap\" 이 기록되지 않았습니다(라이선스 확인).";
+                MoveEnd(cc, X, c2);
+            }
+            else
+            {
+                // [7.2장] Green(aa) 연장 2선 생성 (원본 유지, aa 속성·XData 승계)
+                CreateBranchSegment(tr, btr, db, X, B1, aa);
+                CreateBranchSegment(tr, btr, db, B1, B2, aa);
 
-            // [7.1장] cc 3분할 (신규 X–c1, c1–c2 + 원본 X측 끝점 c2 이동)
-            SplitBranch(tr, btr, db, cc, X, c1, c2);
+                // [7.2장] Red(bb) X측 끝점을 B2 로 이동 (분할 없음)
+                MoveEnd(bb, X, B2);
+
+                // [7.1장] cc 3분할 (신규 X–c1, c1–c2 + 원본 X측 끝점 c2 이동)
+                SplitBranch(tr, btr, db, cc, X, c1, c2);
+            }
 
             // [8장 v1.5] aa 외곽선(Yellow) 10선
             int created = 0;
@@ -206,8 +239,10 @@ namespace PipeLoad2
             created += AddOutlineLine(tr, btr, db, U2, R4); // 리듀서 하단 사선
             created += AddOutlineLine(tr, btr, db, R3, R4); // 리듀서 B2 수직 (폭 W_bb 이음선)
 
-            message = $"Duct_C2 완료: aa 외곽선 {created}개 생성, Green 연장 2선, bb 끝점 B2 이동, cc 3분할 " +
-                      $"(Waa={Waa}, Wbb={Wbb}, Wcc={Wcc}, hh={hh}, B1-B2={Lred:F2}).";
+            message = (tapMode
+                          ? $"Duct_C22 완료: aa 외곽선 {created}개 생성, aa·bb 끝점 B2, cc 탭(c1–c2, Tap) + 끝점 c2 "
+                          : $"Duct_C2 완료: aa 외곽선 {created}개 생성, Green 연장 2선, bb 끝점 B2 이동, cc 3분할 ") +
+                      $"(Waa={Waa}, Wbb={Wbb}, Wcc={Wcc}, hh={hh}, B1-B2={Lred:F2}).{tapNote}";
             return true;
         }
 
@@ -258,7 +293,7 @@ namespace PipeLoad2
         }
 
         /// <summary>a→b 신규 Line 생성 후 source 의 색상/레이어/선종류/선가중치/XData 승계.</summary>
-        private void CreateBranchSegment(Transaction tr, BlockTableRecord btr, Database db, Point3d a, Point3d b, Line source)
+        private Line CreateBranchSegment(Transaction tr, BlockTableRecord btr, Database db, Point3d a, Point3d b, Line source)
         {
             var ln = new Line(a, b);
             ln.SetDatabaseDefaults(db);
@@ -269,6 +304,7 @@ namespace PipeLoad2
             ln.Linetype = source.Linetype;
             ln.LineWeight = source.LineWeight;
             source.XdataCopy(ln);
+            return ln;
         }
 
         /// <summary>a→b Yellow 외곽선 Line 을 "Duct_OutLine" 레이어에 생성.</summary>

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using AcadFunction;
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.EditorInput;
@@ -19,9 +20,8 @@ namespace PipeLoad2   // ※ Util_Command 프로젝트 네임스페이스에 맞
     public class CommandUtil
     {
         // ===== CSS 상수 =====
-        private const double CHAIN_END_TOL = 1.0;      // 끝점 일치 허용오차
-        private const double CHAIN_NEAR_TOL = 1.0;     // 근접(T분기) 허용 거리
-        private const double CHAIN_SEARCH_BOX = 10.0;  // 접속점 주변 검색 박스 반경
+        private const double CHAIN_END_TOL = 1.0;      // 끝점 일치 허용오차 (EC 등 공용)
+        private const double CHAIN_NEAR_TOL = 1.0;     // CSS 접속 허용 거리 (끝점이 상대 몸통/끝점에서 이 값 이내)
 
         // ===== ss2 상수 =====
         private const double SEARCH_WIDTH = 1.0;       // 검색/접촉/스냅 폭 ScaleFactor (offset 1: 실제 닿는 접속만)
@@ -54,74 +54,74 @@ namespace PipeLoad2   // ※ Util_Command 프로젝트 네임스페이스에 맞
 
             try
             {
-                // 필터: LINE/ARC/LWPOLYLINE + Pipe 계열 XData (AND 결합)
+                // 필터: LINE/ARC/LWPOLYLINE (XData 조건 없음 — F-016)
                 TypedValue[] tvs =
                 [
-                    new((int)DxfCode.Start, "LINE,ARC,LWPOLYLINE"),
-                    new((int)DxfCode.ExtendedDataRegAppName, PIPE_REGAPPS)
+                    new((int)DxfCode.Start, "LINE,ARC,LWPOLYLINE")
                 ];
                 var sf = new SelectionFilter(tvs);
-                var pso = new PromptSelectionOptions { MessageForAdding = "\n시작 Entity 선택: " };
+                // SingleOnly: 1회 선택 후 Enter 없이 바로 진행
+                var pso = new PromptSelectionOptions
+                {
+                    MessageForAdding = "\n시작 Entity 선택: ",
+                    SingleOnly = true,
+                    SinglePickInSpace = true
+                };
 
                 PromptSelectionResult psr = ed.GetSelection(pso, sf);
                 if (psr.Status != PromptStatus.OK) return;
 
+                // 후보 전체 수집 — SelectAll 은 뷰포트 무관이라 화면 밖 체인도 추적 (F-018, Zoom 불필요)
+                // Editor 선택은 Transaction 밖에서 호출
+                PromptSelectionResult allRes = ed.SelectAll(sf);
+                if (allRes.Status != PromptStatus.OK) return;
+
                 var visited = new HashSet<ObjectId>();  // 방문(선택) 집합 — 순환 방지
-                var stack = new Stack<Point3d>();       // 탐색할 접속점 (Stack 기반 반복)
+                var queue = new Queue<(Curve c, Extents3d ext)>();  // 탐색할 Entity (반복 BFS)
+                var layers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);  // 시작 Entity 레이어 — 같은 레이어만 추적 (F-017)
+                var owners = new HashSet<ObjectId>();   // 시작 Entity 공간(모델/배치) — 다른 공간 제외
 
                 using var tr = db.TransactionManager.StartTransaction();
 
-                // 시작 Entity 등록 + 양 끝점 push
-                // Line/Arc/Polyline 모두 Curve 상속 → StartPoint/EndPoint 공통 사용
+                // 시작 Entity 등록 (Line/Arc/Polyline 모두 Curve 상속)
                 foreach (SelectedObject sObj in psr.Value)
                 {
                     if (tr.GetObject(sObj.ObjectId, OpenMode.ForRead) is not Curve startCurve)
                         continue;
+                    if (!TryExtents(startCurve, out Extents3d ext)) continue;
                     if (!visited.Add(sObj.ObjectId)) continue;
-
-                    stack.Push(startCurve.StartPoint);
-                    stack.Push(startCurve.EndPoint);
+                    layers.Add(startCurve.Layer);
+                    owners.Add(startCurve.OwnerId);
+                    queue.Enqueue((startCurve, ext));
                 }
 
-                // Stack 기반 반복 탐색 (재귀 대신 — 긴 체인 StackOverflow 방지)
-                while (stack.Count > 0)
+                // 같은 레이어·같은 공간 후보만 메모리에 보관
+                var cands = new List<(ObjectId id, Curve c, Extents3d ext)>();
+                foreach (ObjectId id in allRes.Value.GetObjectIds())
                 {
-                    Point3d pt = stack.Pop();
+                    if (visited.Contains(id)) continue;
+                    if (tr.GetObject(id, OpenMode.ForRead) is not Curve c) continue;
+                    if (!layers.Contains(c.Layer) || !owners.Contains(c.OwnerId)) continue;  // 레이어 다르면 제외
+                    if (!TryExtents(c, out Extents3d ext)) continue;
+                    cands.Add((id, c, ext));
+                }
 
-                    // 접속점 주변 후보 검색 (Crossing Window)
-                    var pLow = new Point3d(pt.X - CHAIN_SEARCH_BOX, pt.Y - CHAIN_SEARCH_BOX, 0.0);
-                    var pHigh = new Point3d(pt.X + CHAIN_SEARCH_BOX, pt.Y + CHAIN_SEARCH_BOX, 0.0);
+                // Entity 단위 BFS — 연결 판정 양방향 (F-018):
+                //   ① 현재 Entity 끝점이 후보 몸통 위 (끝점-끝점 포함, 현재 → 후보 T분기)
+                //   ② 후보 끝점이 현재 Entity 몸통 위 (주관 중간·Poly 꼭짓점에 붙은 분기)
+                while (queue.Count > 0)
+                {
+                    var (cur, curExt) = queue.Dequeue();
 
-                    PromptSelectionResult res = ed.SelectCrossingWindow(pLow, pHigh, sf);
-                    if (res.Status != PromptStatus.OK) continue;
-
-                    foreach (SelectedObject so in res.Value)
+                    foreach (var k in cands)
                     {
-                        if (visited.Contains(so.ObjectId)) continue;
-                        if (tr.GetObject(so.ObjectId, OpenMode.ForRead) is not Curve cand)
-                            continue;
+                        if (visited.Contains(k.id)) continue;
+                        if (!ExtentsNear(curExt, k.ext, CHAIN_NEAR_TOL)) continue;  // bbox 선필터
 
-                        // 1) 끝점-끝점 일치 → 반대편 끝점으로 계속 진행
-                        if (cand.StartPoint.DistanceTo(pt) <= CHAIN_END_TOL)
+                        if (EndOnBody(cur, k.c) || EndOnBody(k.c, cur))
                         {
-                            visited.Add(so.ObjectId);
-                            stack.Push(cand.EndPoint);
-                        }
-                        else if (cand.EndPoint.DistanceTo(pt) <= CHAIN_END_TOL)
-                        {
-                            visited.Add(so.ObjectId);
-                            stack.Push(cand.StartPoint);
-                        }
-                        // 2) 근접 접속(T분기): 접속점 → 후보 몸통 수직 투영 (구간 내, extend=false)
-                        else
-                        {
-                            Point3d proj = cand.GetClosestPointTo(pt, false);
-                            if (proj.DistanceTo(pt) <= CHAIN_NEAR_TOL)
-                            {
-                                visited.Add(so.ObjectId);
-                                stack.Push(cand.StartPoint);  // T분기는 양 끝점 모두 진행
-                                stack.Push(cand.EndPoint);
-                            }
+                            visited.Add(k.id);
+                            queue.Enqueue((k.c, k.ext));
                         }
                     }
                 }
@@ -139,6 +139,23 @@ namespace PipeLoad2   // ※ Util_Command 프로젝트 네임스페이스에 맞
             }
         }
 
+        // CSS — a 의 끝점(Start/End) 중 하나가 b 몸통에서 CHAIN_NEAR_TOL 이내인가 (구간 내, extend=false)
+        private static bool EndOnBody(Curve a, Curve b) =>
+            b.GetClosestPointTo(a.StartPoint, false).DistanceTo(a.StartPoint) <= CHAIN_NEAR_TOL ||
+            b.GetClosestPointTo(a.EndPoint, false).DistanceTo(a.EndPoint) <= CHAIN_NEAR_TOL;
+
+        // CSS — 두 bbox 가 XY 에서 tol 이내로 겹치는가
+        private static bool ExtentsNear(Extents3d a, Extents3d b, double tol) =>
+            a.MinPoint.X - tol <= b.MaxPoint.X && b.MinPoint.X - tol <= a.MaxPoint.X &&
+            a.MinPoint.Y - tol <= b.MaxPoint.Y && b.MinPoint.Y - tol <= a.MaxPoint.Y;
+
+        // CSS — GeometricExtents (길이 0 등 퇴화 Entity 는 예외 → false)
+        private static bool TryExtents(Entity e, out Extents3d ext)
+        {
+            try { ext = e.GeometricExtents; return true; }
+            catch (Autodesk.AutoCAD.Runtime.Exception) { ext = default; return false; }
+        }
+
         // CSS — 명령 종료 후 Idle 시점 선택 핸들러 (1회 실행 후 자기 해제)
         private static void OnIdleSetSelection(object sender, EventArgs e)
         {
@@ -150,8 +167,8 @@ namespace PipeLoad2   // ※ Util_Command 프로젝트 네임스페이스에 맞
         }
 
         // =====================================================================
-        // ss2 — Base Line 교차 분할 + Target 끝점 스냅 (SS1.md v1.1)
-        // Base 주변 폭(2×ScaleFactor) 내 접촉 Target 을 교차점 스냅 후 Base 분할
+        // ss1 — Base Line 교차 분할 + Target 끝점 스냅 (SS1.md v2.1)
+        // Base 에서 ScaleFactor 이내로 닿는 Target 을 교차점 스냅 후 Base 분할
         // =====================================================================
         [CommandMethod("ss1", CommandFlags.UsePickSet)]
         public static void SS1_MultiLineSplit_v2()
@@ -179,12 +196,25 @@ namespace PipeLoad2   // ※ Util_Command 프로젝트 네임스페이스에 맞
                 PromptSelectionResult basePsr = ed.GetSelection(pso, sfBase);
                 if (basePsr.Status != PromptStatus.OK) return;
 
+                // Target 후보 전체 수집 — SelectAll 은 뷰포트 무관이라 화면 밖 Base 도 처리 (F-019)
+                // Editor 선택은 Transaction 밖에서 호출
+                PromptSelectionResult tgtRes = ed.SelectAll(sfTarget);
+                ObjectId[] tgtIds = tgtRes.Status == PromptStatus.OK ? tgtRes.Value.GetObjectIds() : [];
+
                 using var tr = db.TransactionManager.StartTransaction();
 
                 var baseLines = basePsr.Value.GetObjectIds()
                     .Select(id => tr.GetObject(id, OpenMode.ForWrite))
                     .OfType<Line>()
                     .ToList();
+
+                var targets = new List<(ObjectId id, Line line, Extents3d ext)>();
+                foreach (ObjectId id in tgtIds)
+                {
+                    if (tr.GetObject(id, OpenMode.ForRead) is not Line t) continue;
+                    if (!TryExtents(t, out Extents3d ext)) continue;
+                    targets.Add((id, t, ext));
+                }
 
                 // ── 1단계: 계획 수집 (도면 미변경) — 원본 geometry 기준으로 분할점·스냅 대상만 모음
                 //   이 단계에서 아무것도 Erase/생성하지 않으므로 SelectCrossingPolygon 이 항상 원본 상태를 봄
@@ -195,29 +225,17 @@ namespace PipeLoad2   // ※ Util_Command 프로젝트 네임스페이스에 맞
                 foreach (var baseLine in baseLines)
                 {
                     if (baseLine.Length < ON_LINE_TOL) continue;
-
-                    // Base 수직 방향 검색 폴리곤 (폭 2 × scaleFactor)
-                    Vector3d perp = (baseLine.EndPoint - baseLine.StartPoint)
-                        .CrossProduct(baseLine.Normal).GetNormal();
-                    Vector3d offset = perp * scaleFactor;
-
-                    var polyPts = new Point3dCollection
-                    {
-                        baseLine.StartPoint + offset,
-                        baseLine.StartPoint - offset,
-                        baseLine.EndPoint - offset,
-                        baseLine.EndPoint + offset
-                    };
-
-                    PromptSelectionResult psr2 = ed.SelectCrossingPolygon(polyPts, sfTarget);
-                    if (psr2.Status != PromptStatus.OK) continue;  // 후보 없음 → 다음 Base
+                    if (!TryExtents(baseLine, out Extents3d baseExt)) continue;
 
                     var basePts = new List<Point3d>();
 
-                    foreach (SelectedObject so in psr2.Value)
+                    foreach (var (tid, ssl, tExt) in targets)
                     {
-                        if (so.ObjectId == baseLine.ObjectId) continue;
-                        if (tr.GetObject(so.ObjectId, OpenMode.ForRead) is not Line ssl) continue;
+                        if (tid == baseLine.ObjectId) continue;
+                        if (ssl.OwnerId != baseLine.OwnerId) continue;  // 다른 공간(모델/배치) 제외
+                        if (!ExtentsNear(baseExt, tExt, scaleFactor)) continue;  // bbox 선필터
+                        // Base 에서 scaleFactor 이내로 닿는 Target 만 (구 SelectCrossingPolygon 폭 2×scaleFactor 대체)
+                        if (!LinesTouch(baseLine, ssl, scaleFactor)) continue;
 
                         // 교차점 계산 (양쪽 연장 포함)
                         var pts = new Point3dCollection();
@@ -248,7 +266,7 @@ namespace PipeLoad2   // ※ Util_Command 프로젝트 네임스페이스에 맞
                         double moveDist = snapStart ? tS : tE;
                         if (moveDist > SNAP_SKIP_TOL && moveDist <= scaleFactor)
                         {
-                            var key = (so.ObjectId, snapStart);
+                            var key = (tid, snapStart);
                             if (!snapPlan.TryGetValue(key, out var cur) || moveDist < cur.dist)
                                 snapPlan[key] = (inters, moveDist);
                         }
@@ -367,6 +385,18 @@ namespace PipeLoad2   // ※ Util_Command 프로젝트 네임스페이스에 맞
             return proj.DistanceTo(pt) < ON_LINE_TOL;
         }
 
+        // ss1 — 두 선분이 tol 이내로 닿는가 (구간끼리 교차 또는 한쪽 끝점이 상대 구간에서 tol 이내)
+        private static bool LinesTouch(Line a, Line b, double tol)
+        {
+            var pts = new Point3dCollection();
+            a.IntersectWith(b, Intersect.OnBothOperands, pts, IntPtr.Zero, IntPtr.Zero);
+            if (pts.Count > 0) return true;
+            return a.GetClosestPointTo(b.StartPoint, false).DistanceTo(b.StartPoint) <= tol ||
+                   a.GetClosestPointTo(b.EndPoint, false).DistanceTo(b.EndPoint) <= tol ||
+                   b.GetClosestPointTo(a.StartPoint, false).DistanceTo(a.StartPoint) <= tol ||
+                   b.GetClosestPointTo(a.EndPoint, false).DistanceTo(a.EndPoint) <= tol;
+        }
+
         // =====================================================================
         // To_Duct — 선택 Entity(Line/Arc/Polyline)에 XData RegApp "Duct" 지정
         // 값: 문자열 "Duct" (DxfCode 1000)
@@ -470,8 +500,9 @@ namespace PipeLoad2   // ※ Util_Command 프로젝트 네임스페이스에 맞
         }
 
         // =====================================================================
-        // To_Group — 선택 Line 에 XData RegApp "Group" 지정 (To_Pipe 패턴)
+        // To_Group — 선택 Line/Poly 에 XData RegApp "Group" 지정 (To_Pipe 패턴)
         // 값: 사용자가 입력한 Group 문자열 (DxfCode 1000)
+        // 미리 선택이 있으면 그중 Line/Poly 만 대상, 없으면 선택 요청
         // =====================================================================
         [CommandMethod("To_Group", CommandFlags.UsePickSet)]
         public static void ToGroup_SetXdataToGroup()
@@ -482,13 +513,32 @@ namespace PipeLoad2   // ※ Util_Command 프로젝트 네임스페이스에 맞
 
             try
             {
-                // 필터: LINE (지정 전이므로 XData 조건 없음)
-                TypedValue[] tvs = [new((int)DxfCode.Start, "LINE")];
-                var sf = new SelectionFilter(tvs);
-                var pso = new PromptSelectionOptions { MessageForAdding = "\nGroup 지정할 Line 선택: " };
+                ObjectId[] ids;
+                PromptSelectionResult psr = ed.SelectImplied();
+                if (psr.Status == PromptStatus.OK)
+                {
+                    // 미리 선택된 개체 중 XData Tree 가 있는 Line/Poly 만
+                    using var rtr = db.TransactionManager.StartTransaction();
+                    ids = psr.Value.GetObjectIds()
+                        .Where(id => id.ObjectClass.DxfName is "LINE" or "LWPOLYLINE"
+                                     && JXdata.GetXdata(rtr.GetObject(id, OpenMode.ForRead), "Tree") != null)
+                        .ToArray();
+                    if (ids.Length == 0)
+                    {
+                        ed.WriteMessage("\n미리 선택된 개체에 XData Tree 가 있는 Line/Poly 가 없습니다.");
+                        return;
+                    }
+                }
+                else
+                {
+                    // 필터: XData Tree 가 있는 LINE, LWPOLYLINE
+                    SelectionFilter sf = JSelFilter.MakeFilterTypesRegs("LINE,LWPOLYLINE", "Tree");
+                    var pso = new PromptSelectionOptions { MessageForAdding = "\nGroup 지정할 Tree Line/Poly 선택: " };
 
-                PromptSelectionResult psr = ed.GetSelection(pso, sf);
-                if (psr.Status != PromptStatus.OK) return;
+                    psr = ed.GetSelection(pso, sf);
+                    if (psr.Status != PromptStatus.OK) return;
+                    ids = psr.Value.GetObjectIds();
+                }
 
                 // Group 문자열 입력 (공백 허용, 빈 문자열 불가)
                 var pstro = new PromptStringOptions("\n기록할 Group 값 입력: ") { AllowSpaces = true };
@@ -509,9 +559,9 @@ namespace PipeLoad2   // ※ Util_Command 프로젝트 네임스페이스에 맞
                 // RegApp "Group" 등록 확인 — 미등록 상태로 XData 를 쓰면 예외 발생
                 EnsureRegApp(tr, db, "Group");
 
-                foreach (SelectedObject so in psr.Value)
+                foreach (ObjectId id in ids)
                 {
-                    if (tr.GetObject(so.ObjectId, OpenMode.ForWrite) is not Entity ent) continue;
+                    if (tr.GetObject(id, OpenMode.ForWrite) is not Entity ent) continue;
 
                     // XData 지정: 1001(RegAppName) + 1000(문자열 값)
                     // 해당 RegApp 항목만 교체되며 다른 RegApp 의 XData 는 보존됨
@@ -524,7 +574,7 @@ namespace PipeLoad2   // ※ Util_Command 프로젝트 네임스페이스에 맞
                 }
 
                 tr.Commit();
-                ed.WriteMessage($"\nXData 지정 완료: {count}개 Line → RegApp \"Group\", 값 \"{groupValue}\"");
+                ed.WriteMessage($"\nXData 지정 완료: {count}개 Line/Poly → RegApp \"Group\", 값 \"{groupValue}\"");
             }
             catch (System.Exception ex)
             {

@@ -46,9 +46,10 @@ AutoCAD 2025용 건축 설계 자동화 플러그인 (C# .NET)
 | `Room_text_delete` | RoomCalc.cs | 룸 텍스트 제거 |
 | `To_RoomText` | RoomCalc.cs | 선택 TEXT → 룸 텍스트 지정 (XData `Arch=RoomText` / `RoomText` / `Disp=__`). 2026-09-19 RegApp 오타 `Archi`→`Arch` 수정 — `ArchOverrule`·`Room_text_delete` 필터와 동일 규약 |
 | `To_RoomCFM` | RoomCalc.cs | 선택 **닫힌** 폴리에 풍량 XData `"CFM"` 기록 (`PromptDoubleOptions` 입력값을 문자열로, `To_CeilingHeight` 패턴). `TTG` 가 폴리 중앙에 Cyan `"{값} CFM"` 으로 표시 (2026-09-19 신규) |
+| `RoomAA` | RoomEquip/RoomAACommand.cs | Room Poly(XData `Room`) 다중 선택 → 실/장비 탭 Form(모델리스). 실 탭 그리드: Room No(선택 순번) · 실명(Poly 안 `RoomText`, 여럿이면 최상단) · 층(Poly XData `Floor`, ReadOnly·읽기만, 없어도 생성 안 함 — 2026-11-16 F-014) · 난방부하 `HeatLoad` · 냉방부하 `CoolLoad` · 총풍량 `RoomQ` · 비고 `Etc`. 실명 셀 클릭 → 해당 Poly 를 배율 유지한 채 화면 중앙으로 이동(2026-11-16 F-015) + Poly extents 중심에 빨간 임시 원(TransientManager, 도면 저장 안 됨, 반지름 = extents 대각선/6) 표시 — 다른 실명 클릭 시 교체, 폼 닫으면 제거(2026-12-01 F-024). 없는 XData 는 `" "` 로 생성, 있으면 읽어 표시. 상단 「저장」 → 4열 값을 각 Poly XData 에 기록(빈 칸 `" "`, 되읽기 검증, 잠긴 레이어·삭제 Poly 건너뜀) (2026-11-07 F-012). **장비 탭**: 실명 콤보 · 장비 종류 "디퓨져"(고정) · 설비 타입 `RPD/SPD/RAD/SAD/NZC/NZW/NZP/TLD/BLD` · 시스템 타입 `SA/RA/EA/OA` · 타입-3 `1S/2S`·타입-4 `W19/W25`(라인 TLD/BLD 일 때만, Type 은 `TLD-1S-W19` 처럼 조합 — 2026-12-02 F-028) · 풍량 · 개수 → 「+ADD」 시 해당 실 Poly 안 RoomText(기존 Spec Text 가 있으면 그 아래) 밑에 `Diffuser_Spec` 형식 Text `"CFM,Type,SystemType,개수"` 생성(ACI 41, 기울기 5°, 높이·스타일은 RoomText, 줄 간격 높이×1.8, XData `Diffuser`=Type) → `Insert_Diffuser_Bypoly` 입력으로 사용. 폼 열 때 실 안 기존 Spec Text 를 그리드에 다시 불러옴. 그리드 행 삭제 → Text 삭제는 미지원 (2026-11-13 F-013). Poly 가 겹친 곳의 Spec Text 는 이를 포함하는 선택 실 중 **면적이 가장 작은 실 하나에만** 귀속 — 장비 그리드 불러오기·+ADD 쌓기 기준 모두 (2026-12-01 F-025) |
 | `To_CeilingHeight` | RoomCalc.cs | 천장고 지정 |
 | `To_FloorHeight` | RoomCalc.cs | 바닥높이 지정 |
-| `To_Floor` | RoomCalc.cs | 바닥 지정 |
+| `To_Floor` | RoomCalc.cs | 층 이름 입력(취소·빈 값이면 중단) → Room Poly·Block 다중 선택 → XData `Floor` 기록, 기록·잠긴 레이어 개수 출력 (2026-11-28 F-023). `RoomAA` 층 열이 이 값을 읽음 |
 | `HH` | RoomCalc.cs | 높이 지정 |
 | `OutWall` | RoomCalc.cs | 외벽 지정 |
 | `room_Dir_Cus` | RoomCalc.cs | 룸 방위 커스텀 분석 |
@@ -291,6 +292,7 @@ AutoCAD 2025용 건축 설계 자동화 플러그인 (C# .NET)
 | `GXD` | CadFunction.cs | XData 목록 조회 |
 | `BP1` | CadFunction.cs | 블럭 포인트 리셋 |
 | `ChangeXdataName` | ChangeXdataNameCommand.cs | 선택 객체 XData RegName 변경 |
+| `To_Group` | Util_Command.cs | XData `Tree` 가 있는 Line/Poly(`LWPOLYLINE`) 에 입력 문자열을 XData `"Group"` 으로 기록. 미리 선택이 있으면 그중 해당 개체만 대상, 없으면 선택 요청 (2026-11-07 Poly·미리 선택 F-009, Tree 필터 F-011) |
 | `TTG` | Overrule/TreeOverrule.cs | Tree XData 시각화 토글 (Line 색상/라벨 + Block `"Disp"` 텍스트 + Poly `"CFM"` 텍스트 — 2026-09-19 Poly 추가) |
 
 ---
@@ -366,7 +368,10 @@ AutoCAD 2025용 건축 설계 자동화 플러그인 (C# .NET)
 | `LINETREE_LOADS` | PipeDiaCalc/LineTreeBuilder.cs | LineTree 노드 부하 목록 |
 | `LINETREE_STATS` | PipeDiaCalc/LineTreeBuilder.cs | LineTree 통계 |
 | `FCULINETREE` | PipeDiaCalc/FcuLineTreeFormCommand.cs | FCU Tree 분석 + Form (H-W 공식, Leaf tp CrossingWindow) |
-| `DUCTTREE` | PipeDiaCalc/DuctTreeCommand.cs | Duct Tree 분석 + Form (CMH 누적 → `Total_CMH`, Mode D 사이즈 산정 → `a`/`b`/`Disp`, Supply/Return·b 최소/최대 입력, `DuctOutLine` 버튼으로 외곽선 일괄 적용) ([[DuctTreeTechNote]]) |
+| `DUCTTREE` | PipeDiaCalc/DuctTreeCommand.cs | Duct Tree 분석 + Form (CMH 누적 → `Total_CMH`, Mode D 사이즈 산정 → `a`/`b`/`Disp`/`Duct`="D"/`Spec`="{a}*{b}"(F-022), Supply/Return·b 최소/최대 입력, `DuctOutLine` 버튼으로 외곽선 일괄 적용) ([[DuctTreeTechNote]]) |
+| `Duct_Edit` | PipeDiaCalc/DuctTreeCommand.cs | 덕트 Line/Poly 1개 선택(XData `a` 필터) → `a`·`b` 정수 입력(기본값 = 현재 값) → `a`/`b` 기록 + `Disp` 의 `{a}x{b}` 갱신(`[Total_CMH]` 유지) + `Duct`/`Spec` 기록(F-022). 외곽선·사이즈 Text 는 갱신 안 함 (F-020) |
+| `Duct_C22` | PipeDiaCalc/DuctC2Command.cs | `Duct_C2` 와 같은 외곽선(10선)을 그리고 중심선은 단순화 — aa·bb 를 B2 에서 맞닿게 연장(X–B1·B1–B2 신규 없음), cc 는 X–c1 없이 탭 Line c1–c2 만 생성하고 XData `Tap`="Tap" 기록(원본 cc 는 c2 까지). 명령 전용 — DuctTree `DuctOutLine` 자동 적용은 `Duct_C2` 유지 (F-026) |
+| `Duct_C11` | PipeDiaCalc/DuctC1Command.cs | `Duct_C1` 과 같은 외곽선(9선)을 그리고 중심선은 단순화 — X–b1·X–c1 Line 없이 탭 Line b1–b2·c1–c2 만 생성하고 XData `Tap`="Tap" 기록(bb/cc 원본은 b2/c2 까지), aa 원본 X측 끝점은 x1(하부 마감선 중앙)으로 이동. 명령 전용 — DuctTree `DuctOutLine` 자동 적용은 `Duct_C1` 유지 (F-027) |
 
 ### Leaf Block 부하 입력
 
@@ -376,15 +381,15 @@ AutoCAD 2025용 건축 설계 자동화 플러그인 (C# .NET)
 | `LPM` | PipeDiaCalc/LineTreeBuilder.cs | Block LPM XData 기록 (FCU 부하, `"LPM"`+`"Disp"` 동시 기록) |
 | `CMH` | PipeDiaCalc/LineTreeBuilder.cs | Block CMH XData 기록 (디퓨져 풍량, BBox 내 Text 추출) |
 | `CMHT` | PipeDiaCalc/LineTreeBuilder.cs | Block CMH 키보드 입력 (`"CMH"`+`"Disp"` 기록) |
-| `Insert_Diffuser` | PipeDiaCalc/DiffuserInsertCommand.cs | 룸 풍량/Type(RPD·SPD·RAD·SAD)/계통(SA·RA·EA·OA)/개수 → 선정표에서 표준풍량 ≥ 한 대당 풍량인 최소 행 선정 → 블럭 `JArch_`+Type+`_ST` 를 참조 도면에서 가져와 시작점부터 +X 로 ND×2 순간격 배치, 속성 `SystemType` 기록, XData `Diffuser`(=Type)/`SystemType`/`Type`/`Size`/`ND`/`CMH`/`Disp` 기록 (2026-09-19 신규, [[InsertDiffuser]]) |
-| `Insert_Diffuser_Bypoly` | PipeDiaCalc/DiffuserInsertCommand.cs | XData `Room` Poly 선택 → 내부 Spec Text(XData `Diffuser`) 를 읽어 자동 배치 — X 는 Poly 좌측 끝 + 800, Y 는 Poly 센터. Text 가 여러 개면 항목마다 800 아래로 한 줄씩. Poly 다중 선택 가능 (2026-09-23 신규, [[InsertDiffuser]] §8) |
-| `Diffuser_Spec` | PipeDiaCalc/DiffuserInsertCommand.cs | `"2400,RPD,RA,3"`(CFM,Type,SystemType,개수) 형식 Text 를 검증한 뒤 XData `Diffuser`=Type 기록 + 색상 41·기울기 5° 적용. 형식 오류는 이유 출력 후 건너뜀 (2026-09-22 신규, [[InsertDiffuser]] §7) |
+| `Insert_Diffuser` | PipeDiaCalc/DiffuserInsertCommand.cs | 룸 풍량/Type(RPD·SPD·RAD·SAD·NZC·NZW·NZP — 라인 제외, F-028)/계통(SA·RA·EA·OA)/개수 → 선정표에서 표준풍량 ≥ 한 대당 풍량인 최소 행 선정 → 블럭 `JArch_`+Type+`_ST` 를 참조 도면에서 가져와 시작점부터 +X 로 ND×2 순간격 배치, 속성 `SystemType` 기록, XData `Diffuser`(=Type)/`SystemType`/`Type`/`Size`/`ND`/`CMH`/`Disp` 기록 (2026-09-19 신규, [[InsertDiffuser]]) |
+| `Insert_Diffuser_Bypoly` | PipeDiaCalc/DiffuserInsertCommand.cs | XData `Room` Poly 선택 → 내부 Spec Text(XData `Diffuser`) 를 읽어 자동 배치 (선정표에 노즐·라인 행 추가, 라인 블럭은 `JArch_TLD_ST`/`JArch_BLD_ST` — F-028) — X 는 Poly 좌측 끝 + 800, Y 는 Poly 센터. Text 가 여러 개면 항목마다 800 아래로 한 줄씩. Poly 다중 선택 가능. 블럭 정의가 없는 Type 은 해당 항목만 `[건너뜀]` 출력 후 나머지 배치 (2026-12-09 F-029) (2026-09-23 신규, [[InsertDiffuser]] §8) |
+| `Diffuser_Spec` | PipeDiaCalc/DiffuserInsertCommand.cs | `"2400,RPD,RA,3"`(CFM,Type,SystemType,개수) 형식 Text 를 검증한 뒤(Type 은 원형·사각·노즐 7종 + 라인 조합 8종 `TLD-1S-W19`…`BLD-2S-W25`, F-028) XData `Diffuser`=Type 기록 + 색상 41·기울기 5° 적용. 형식 오류는 이유 출력 후 건너뜀 (2026-09-22 신규, [[InsertDiffuser]] §7) |
 | `Diffuser_Summary` | PipeDiaCalc/DiffuserSummaryCommand.cs | Room Poly 다중 선택 → 내부 디퓨저 블럭을 실(RoomText)×계통×사이즈별로 집계해 "덕트기구일람표"(실명/구분/풍량/수량/전체풍량/N.D/형식/규격/비고)를 Line+Text 로 작성. 실 풍량은 Poly `CFM` XData 가 있을 때만 부제 표시 (2026-10-04 신규, [[InsertDiffuser]] §9) |
 | `Insert_Damper` | PipeDiaCalc/DamperInsertCommand.cs | Line 선택 → 클릭점에 가까운 끝점에서 선 안쪽 225 지점에 동적 블럭 `JArch_Damper` 삽입(참조 도면에서 가져옴). Line XData `a` 의 1/2 을 `Dis1`/`Dis2` 에 대입, 회전은 가까운→먼 끝점 방향. `a` 가 숫자가 아니거나 Line 길이 < 225 면 오류 후 중단(블럭 정의도 건드리지 않음, 2026-10-28) (2026-09-21 신규, [[InsertDamper]]) |
 | `Insert_UpDn` | PipeDiaCalc/UpDnInsertCommand.cs | XData `Tree` Line 2개 일괄 선택(필터, 2개 아니면 재선택) → 선 안쪽 교차점에 동적 블럭 `UpDn` 삽입(참조 도면에서 가져옴). 동적 속성 `DS`=작은 `a` / `DL`=큰 `a`, 회전 = 작은 `a` Line 의 `line.Angle` (2026-10-28 신규, [[InsertUpDn]]) |
 | `Insert_UpDn_All` | PipeDiaCalc/UpDnInsertCommand.cs | XData `Tree` Line 여러 개 선택 → 그룹 안에서 선 안쪽으로 교차하는 모든 쌍의 교차점마다 `UpDn` 배치(끝점 연결은 제외). DS/DL/회전 규칙은 `Insert_UpDn` 과 같음 (2026-10-28 신규, [[InsertUpDn]] §4) |
-| `Insert_Duct_Size` | PipeDiaCalc/DuctSizeTextCommand.cs | XData `Tree` Line 여러 개 선택 → 각 Line 중점에 `"{a}x{b}"` DBText (MiddleCenter, 높이 a/2, 회전은 Line 방향·뒤집힘 방지). `a < 300` 또는 Line 길이 ≤ 4a 는 생략. Text 에 XData `DuctSize` = 글자 (2026-10-29 신규, [[InsertDuctSize]]) |
-| `Duct_tag` | PipeDiaCalc/DuctTagCommand.cs | XData `Tree` Line 선택 + 위치 클릭 → Line 위 빨간 점에서 지시선 후 `"{a}x{b}"` Text (높이 0.8a). 수평 Line 은 수직선 → 수평선(a/2) → 글자, 수직 Line 은 수평 직선 → 글자. Esc 까지 반복 (2026-10-29 신규, [[DuctTag]]) |
+| `Insert_Duct_Size` | PipeDiaCalc/DuctSizeTextCommand.cs | XData `Tree` Line 여러 개 선택 → 각 Line 중점에 `"{a}x{b}"` DBText (MiddleCenter, 높이 a/2, 회전은 Line 방향·뒤집힘 방지). Line 에 XData `Group` 이 있으면 `"{Group}:{a}x{b}"`. `a < 300` 또는 Line 길이 ≤ 4a 는 생략. Text 에 XData `DuctSize` = 글자 (2026-10-29 신규, 2026-11-07 Group 표시, [[InsertDuctSize]]) |
+| `Duct_tag` | PipeDiaCalc/DuctTagCommand.cs | XData `Tree` Line 선택 + 위치 클릭 → Line 위 빨간 점에서 지시선 후 `"{a}x{b}"` Text (높이 0.8a, XData `Group` 이 있으면 `"{Group}:{a}x{b}"`). 수평 Line 은 수직선 → 수평선(a/2) → 글자, 수직 Line 은 수평 직선 → 글자. Esc 까지 반복 (2026-10-29 신규, 2026-11-07 Group 표시, [[DuctTag]]) |
 | `Duct_ToRevit` | PipeDiaCalc/DuctToRevitCommand.cs | XData `Tree` Line(폭 `a`, 높이 `b`)과 엘보 Arc 를 골라 열린 Revit 프로젝트에 사각 덕트·엘보 생성. 시스템·타입·레벨은 Revit 에서 읽어 XData `Group` 별로 선택. JRevit 수신기(localhost:47891) 필요. 실제 연동 미확인 (2026-11-06 신규, [[DuctToRevit]]) |
 
 `LineExtend2Block` (1번 섹션)도 Tree 분석 준비 단계에서 사용 — Line을 Block BBox까지 연장해 Leaf 매핑 보장.
@@ -468,7 +473,7 @@ AutoCAD 2025용 건축 설계 자동화 플러그인 (C# .NET)
 | 명령어 | 파일 | 설명 |
 |--------|------|------|
 | `POLYVIEW` | PolyView/PolyViewCommand.cs | 닫힌 Poly 하나를 이름·내용과 함께 PolyView 로 등록/수정 |
-| `PLVM` | PolyView/PolyViewCommand.cs | PolyView 관리 팔레트(TreeView) 표시 |
+| `PLVM` | PolyView/PolyViewCommand.cs | PolyView 관리 팔레트(TreeView) 표시 — 노드 클릭 시 해당 Poly 확대 (2026-11-23 F-021: `TARGET`·`VIEWTWIST` 도면에서 줌 어긋남 수정) |
 
 도면 위 닫힌 Polyline 을 **이름 있는 영역 북마크**로 만들고, 도킹 팔레트의 TreeView 에서 그룹으로 분류·탐색한다. 노드를 클릭하면 해당 Poly 영역으로 즉시 확대된다.
 
