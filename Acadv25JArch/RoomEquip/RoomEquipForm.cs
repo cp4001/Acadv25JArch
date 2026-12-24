@@ -44,6 +44,13 @@ namespace PipeLoad2
             // 타입-3(슬롯)·타입-4(폭)는 라인 디퓨져(TLD/BLD)일 때만
             cmbEqType.SelectedIndexChanged += (_, _) =>
                 cmbEqSlot.Enabled = cmbEqWidth.Enabled = DiffuserInsertCommand.IsLine(cmbEqType.Text);
+            // 실 선택 → 풍량 기본값 = 실 탭 총풍량(RoomQ, 실 탭에서 고친 값 포함)
+            cmbEqRoom.SelectedIndexChanged += (_, _) =>
+            {
+                int k = cmbEqRoom.SelectedIndex;
+                if (k >= 0 && k < dgvRoom.Rows.Count)
+                    txtEqCfm.Text = dgvRoom.Rows[k].Cells[colRoomQ.Index].Value?.ToString()?.Trim() ?? "";
+            };
             if (cmbEqRoom.Items.Count > 0) cmbEqRoom.SelectedIndex = 0;
             cmbEqType.SelectedIndex = 0;   // 위 이벤트로 타입-3·4 비활성
             cmbEqSys.SelectedIndex = 0;
