@@ -373,6 +373,7 @@ AutoCAD 2025용 건축 설계 자동화 플러그인 (C# .NET)
 | `Duct_C22` | PipeDiaCalc/DuctC2Command.cs | `Duct_C2` 와 같은 외곽선(10선)을 그리고 중심선은 단순화 — aa·bb 를 B2 에서 맞닿게 연장(X–B1·B1–B2 신규 없음), cc 는 X–c1 없이 탭 Line c1–c2 만 생성하고 XData `Tap`="Tap" 기록(원본 cc 는 c2 까지). DuctTree `DuctOutLine` 자동 적용도 2026-12-24 부터 이 방식 (F-026, F-031) |
 | `Duct_C11` | PipeDiaCalc/DuctC1Command.cs | `Duct_C1` 과 같은 외곽선(9선)을 그리고 중심선은 단순화 — X–b1·X–c1 Line 없이 탭 Line b1–b2·c1–c2 만 생성하고 XData `Tap`="Tap" 기록(bb/cc 원본은 b2/c2 까지), aa 원본 X측 끝점은 x1(하부 마감선 중앙)으로 이동. DuctTree `DuctOutLine` 자동 적용도 2026-12-24 부터 이 방식 (F-027, F-031) |
 | `Duct_C2E2` | PipeDiaCalc/DuctC2ECommand.cs | `Duct_C2E` 와 같은 외곽선(10선, 컬러 좌측 90°)을 그리고 중심선은 한 줄 — aa·bb 를 B2 에서 맞닿게 연장(연장 2선 없음), cc 는 분할 없이 X측 끝점만 c1(aa 상단 외곽)로 이동(`Tap` XData 없음). DuctTree `DuctOutLine` 자동 적용(cc Leaf)도 이 방식 (F-031, F-032) |
+| `Duct_EE2` | PipeDiaCalc/DuctEndElbowCommand.cs | `Duct_EE` 와 같은 외곽선(6선)을 그리고 중심선은 한 줄 — a 원본 X측 끝점을 a1(말단 마감, X+W_b)까지 연장(연장선 없음), b 는 분할 없이 X측 끝점만 b1(a 상단 외곽)로 이동. DuctTree `DuctOutLine` 자동 적용(Leaf 직각 분기)도 이 방식 (F-034) |
 
 ### Leaf Block 부하 입력
 

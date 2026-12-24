@@ -26,3 +26,4 @@
 | 2026-11-07 | DUCTTREE 는 Poly 도 Root 와 같은 레이어만 추적한다. 레이어가 다른 Poly 는 도면에서 레이어를 맞춘다 | 사용자 확정 — 다른 레이어는 추적하지 않는 것이 맞음 | F-008 |
 | 2026-11-16 | `RoomAA` 장비 탭에 그리드 행 삭제 → 도면 Spec Text 삭제 기능을 만들지 않는다 (Text 는 도면에서 직접 지움) | 사용자 결정 — 필요 없음 | F-013 |
 | 2026-12-24 | DuctTree DuctOutLine 자동 적용: Duct_C1 → Duct_C11(탭), Duct_C2 → Duct_C22(탭), Duct_C2E → 한 줄(aa·bb 끝점 B2, cc 끝점 c1). 대화형 명령은 그대로 | 사용자 요청 — 중심선을 분할 없이 한 줄로 | F-031 |
+| 2026-12-24 | DuctTree 자동 적용 추가: Duct_EE → Duct_EE2(한 줄), 생성 후 이번 실행의 탭 Line 을 분기 덕트 Line 과 병합(XData 는 덕트 Line 값). 대화형 Duct_C2E·Duct_EE 는 유지, 대체 명령 Duct_C2E2·Duct_EE2 추가 | 사용자 요청 | F-032~F-034 |

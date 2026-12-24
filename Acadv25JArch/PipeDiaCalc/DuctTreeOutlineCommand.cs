@@ -10,7 +10,7 @@ namespace PipeLoad2
 {
     /// <summary>
     /// DuctTree 분석(Apply 완료) 결과인 DuctNode 트리를 순회하며 각 접합 노드(자식 Line 1개 이상)의
-    /// 위상(자식 개수·상대 방향·Leaf 여부)을 판정해 Duct_C11/Duct_C1E/Duct_C22/Duct_C2E2/Duct_E/Duct_EE 중
+    /// 위상(자식 개수·상대 방향·Leaf 여부)을 판정해 Duct_C11/Duct_C1E/Duct_C22/Duct_C2E2/Duct_E/Duct_EE2 중
     /// 적용할 패턴을 결정한다. 본 클래스는 판정만 수행하며 실제 외곽선 생성/Line 분할은 하지 않는다
     /// (실행은 각 명령의 TryApply 를 호출하는 별도 오케스트레이션 단계에서 수행).
     /// 설계 기준: 건축\Duct-OutLine\DuctTreeOutLine.md §4/§5 (v0.6).
@@ -26,11 +26,11 @@ namespace PipeLoad2
         private const double JunctionTol = 1.0;      // 접합점 일치 거리(mm) — DuctTreeBuilder.TOLERANCE 와 동일 값으로 통일
         private const double VirtualBranchLength = 100000.0; // Poly 가상 분기 길이 — TryApply 길이 검증 통과용, 도면에 남지 않음
 
-        public enum OutlinePattern { None, Duct_C11, Duct_C1E, Duct_C22, Duct_C2E2, Duct_E, Duct_EE, Unsupported }
+        public enum OutlinePattern { None, Duct_C11, Duct_C1E, Duct_C22, Duct_C2E2, Duct_E, Duct_EE2, Unsupported }
 
         /// <summary>노드 하나에 대한 위상 판정 결과. BranchA/BranchB 는 패턴별로 역할이 다르다
         /// (Duct_C22·Duct_C2E2: BranchB=축소 자식(bb), BranchA=분기 자식(cc) / Duct_C11: BranchB/BranchA=좌우 자식(bb/cc, Handle 오름차순)
-        /// / Duct_E·Duct_EE: BranchA=자식 1개). *Line 필드들은 판정 시점에 재획득한 Line 을 그대로 담아
+        /// / Duct_E·Duct_EE2: BranchA=자식 1개). *Line 필드들은 판정 시점에 재획득한 Line 을 그대로 담아
         /// ApplyTree 가 재조회 없이 바로 사용할 수 있게 한다(동일 Transaction 안이라 유효).</summary>
         public class JunctionPlan
         {
@@ -222,8 +222,8 @@ namespace PipeLoad2
                     result.Message = msgE;
                     break;
 
-                case OutlinePattern.Duct_EE:
-                    result.Applied = endElbow.TryApply(tr, db, plan.NodeLine!, branchA!, out string msgEE, splitBranch: !polyA);
+                case OutlinePattern.Duct_EE2:   // F-034: Duct_EE 대체 명령 Duct_EE2 와 동일 처리
+                    result.Applied = endElbow.TryApply(tr, db, plan.NodeLine!, branchA!, out string msgEE, splitBranch: !polyA, singleLine: true); // F-034
                     result.Message = msgEE;
                     break;
             }
@@ -361,7 +361,7 @@ namespace PipeLoad2
             return plan;
         }
 
-        /// <summary>lineChildren 1개 케이스 — §4 표: 직선 연속 / Duct_EE / Duct_E / 미지원.</summary>
+        /// <summary>lineChildren 1개 케이스 — §4 표: 직선 연속 / Duct_EE2 / Duct_E / 미지원.</summary>
         private void ClassifySingleChild(Line nodeLine, Vector3d nodeDir, Point3d x, Node child, Line? childLine, Point3d childFar, JunctionPlan plan)
         {
             var rel = Classify(nodeDir, x, childFar);
@@ -388,10 +388,10 @@ namespace PipeLoad2
                 var grandChildren = child.Children.Where(c => c.Type != NodeType.Block).ToList();
                 if (grandChildren.Count == 0)
                 {
-                    plan.Pattern = OutlinePattern.Duct_EE;
+                    plan.Pattern = OutlinePattern.Duct_EE2;
                     plan.BranchA = child;
                     plan.BranchALine = childLine;
-                    plan.Reason = "Leaf 수직 분기 — Duct_EE 적용 대상(폭 무관).";
+                    plan.Reason = "Leaf 수직 분기 — Duct_EE2 적용 대상(폭 무관).";
                 }
                 else
                 {

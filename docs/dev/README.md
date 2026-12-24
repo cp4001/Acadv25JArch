@@ -43,7 +43,8 @@ AutoCAD 2025 .NET 플러그인 — 건축 실·면적 집계, 급수/FCU 배관 
 | [F-030](features/F-030-RoomAA-풍량-기본값.md) | RoomAA 장비 탭 — 풍량 기본값 = 선택 실 총풍량 | S | 2026-12-24 | 2026-12-24 | 완료 |
 | [F-031](features/F-031-DuctOutLine-C11-C22.md) | DuctTree DuctOutLine — Duct_C1→Duct_C11, Duct_C2→Duct_C22 | S | 2026-12-24 | 2026-12-24 | 완료 |
 | [F-032](features/F-032-Duct_C2E2.md) | `Duct_C2E2` 명령 — Duct_C2E 중심선 한 줄 버전 | S | 2026-12-24 | 2026-12-24 | 완료 |
-| [F-033](features/F-033-탭Line-병합.md) | DuctTree DuctOutLine — 탭 Line 을 덕트 Line 과 1개로 병합 | S | 2026-12-24 | | 진행중 |
+| [F-033](features/F-033-탭Line-병합.md) | DuctTree DuctOutLine — 탭 Line 을 덕트 Line 과 1개로 병합 | S | 2026-12-24 | 2026-12-24 | 완료 |
+| [F-034](features/F-034-Duct_EE2.md) | `Duct_EE2` 명령 + DuctTree 자동 적용 — Duct_EE 중심선 한 줄 | S | 2026-12-24 | 2026-12-24 | 완료 |
 
 ## 이관 전 이력
 

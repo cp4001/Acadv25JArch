@@ -31,7 +31,16 @@ namespace PipeLoad2
         private const string OutlineLayer = "Duct_OutLine";
 
         [CommandMethod("Duct_EE", CommandFlags.UsePickSet)]
-        public void Cmd_DuctEE()
+        public void Cmd_DuctEE() => Run(singleLine: false);
+
+        /// <summary>
+        /// Duct_EE2 — Duct_EE 와 같은 외곽선 6선. 중심선만 한 줄로 처리(2026-12-24 F-034, DuctTree 자동 적용과 동일):
+        /// X–a1 연장선 대신 a 원본의 X측 끝점을 a1(말단 마감)로 연장, b 는 분할 없이 X측 끝점만 b1(a 상단 외곽)로 이동.
+        /// </summary>
+        [CommandMethod("Duct_EE2", CommandFlags.UsePickSet)]
+        public void Cmd_DuctEE2() => Run(singleLine: true);
+
+        private void Run(bool singleLine)
         {
             Document doc = Application.DocumentManager.MdiActiveDocument;
             Database db = doc.Database;
@@ -45,7 +54,7 @@ namespace PipeLoad2
                     if (!PickLine(ed, tr, "기준선(a, Green, 흐름 상류)을 선택하세요?", out Line a)) return;
                     if (!PickLine(ed, tr, "직각 기준선(b, Red, 흐름 하류)을 선택하세요?", out Line b)) return;
 
-                    if (!TryApply(tr, db, a, b, out string message))
+                    if (!TryApply(tr, db, a, b, out string message, singleLine: singleLine))
                     {
                         ed.WriteMessage("\n" + message);
                         return;
@@ -66,8 +75,9 @@ namespace PipeLoad2
         /// b 3분할을 수행한다. 폭(W_a, W_b)은 서로 달라도 된다(원본 스펙 §2 전제 조건).
         /// 대화형 선택 없이 Line 객체를 직접 받아 검증~계산~생성까지 처리 — DuctTreeOutlineCommand 등에서 재사용.
         /// 검증 실패 시 false 반환(엔티티 생성 없음, Transaction 은 변경 없음), 성공 시 true + 결과 메시지.
+        /// singleLine=true(Duct_EE2 · DuctTree 자동 적용, F-034): a 끝점을 a1 로 연장(한 줄), b 는 분할 없이 끝점만 b1 로(한 줄).
         /// </summary>
-        public bool TryApply(Transaction tr, Database db, Line a, Line b, out string message, bool splitBranch = true)
+        public bool TryApply(Transaction tr, Database db, Line a, Line b, out string message, bool splitBranch = true, bool singleLine = false)
         {
             message = "";
 
@@ -158,11 +168,20 @@ namespace PipeLoad2
             // [8장] 레이어 준비
             tr.CreateLayer(OutlineLayer, Yellow, LineWeight.ByLayer);
 
-            // [7장] a(Green) 연장 1선 생성 (원본 유지, a 속성·XData 승계)
-            CreateBranchSegment(tr, btr, db, X, a1, a);
+            if (singleLine)
+            {
+                // a 원본의 X측 끝점을 a1 로 연장 (연장선 없음), b 는 분할 없이 X측 끝점만 b1 로
+                MoveEnd(a, X, a1);
+                if (splitBranch) MoveEnd(b, X, b1);
+            }
+            else
+            {
+                // [7장] a(Green) 연장 1선 생성 (원본 유지, a 속성·XData 승계)
+                CreateBranchSegment(tr, btr, db, X, a1, a);
 
-            // [7장] b 3분할 (신규 X–b1, b1–b2 + 원본 X측 끝점 b2 이동, b 승계)
-            if (splitBranch) SplitBranch(tr, btr, db, b, X, b1, b2);
+                // [7장] b 3분할 (신규 X–b1, b1–b2 + 원본 X측 끝점 b2 이동, b 승계)
+                if (splitBranch) SplitBranch(tr, btr, db, b, X, b1, b2);
+            }
 
             // [8장] a 외곽선(Yellow) 6선
             int created = 0;
@@ -173,7 +192,9 @@ namespace PipeLoad2
             created += AddOutlineLine(tr, btr, db, S2, S3); // 5. 컬러 상단 수평
             created += AddOutlineLine(tr, btr, db, S3, S4); // 6. 컬러 우측 수직
 
-            message = $"Duct_EE 완료: a 외곽선 {created}개 생성, Green 연장 1선(X–a1, 길이 {Wb}), b 3분할 " +
+            message = (singleLine
+                          ? $"Duct_EE2 완료: a 외곽선 {created}개 생성, a 끝점 a1(연장 {Wb}), b 끝점 b1 (한 줄) "
+                          : $"Duct_EE 완료: a 외곽선 {created}개 생성, Green 연장 1선(X–a1, 길이 {Wb}), b 3분할 ") +
                       $"(Wa={Wa}, Wb={Wb}, b1-b2={Lcol}).";
             return true;
         }
