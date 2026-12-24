@@ -41,6 +41,8 @@ AutoCAD 2025 .NET 플러그인 — 건축 실·면적 집계, 급수/FCU 배관 
 | [F-028](features/F-028-RoomAA-디퓨져-타입-확장.md) | RoomAA 장비 탭 — 디퓨져 타입 확장(노즐·라인) + 선정표 추가 | M | 2026-12-02 | 2026-12-02 | 완료 |
 | [F-029](features/F-029-Bypoly-블럭없음-건너뜀.md) | Insert_Diffuser_Bypoly — 블럭 없는 항목만 건너뛰고 계속 | S | 2026-12-09 | 2026-12-09 | 완료 |
 | [F-030](features/F-030-RoomAA-풍량-기본값.md) | RoomAA 장비 탭 — 풍량 기본값 = 선택 실 총풍량 | S | 2026-12-24 | 2026-12-24 | 완료 |
+| [F-031](features/F-031-DuctOutLine-C11-C22.md) | DuctTree DuctOutLine — Duct_C1→Duct_C11, Duct_C2→Duct_C22 | S | 2026-12-24 | 2026-12-24 | 완료 |
+| [F-032](features/F-032-Duct_C2E2.md) | `Duct_C2E2` 명령 — Duct_C2E 중심선 한 줄 버전 | S | 2026-12-24 | 2026-12-24 | 완료 |
 
 ## 이관 전 이력
 

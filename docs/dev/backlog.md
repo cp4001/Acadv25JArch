@@ -22,3 +22,5 @@
 | 2026-12-02 | `Tap` XData 활용 명령(탭 인식·집계 등) — 필요 시 | F-026 |
 | 2026-12-02 | `Diffuser_Summary` `TypeInfo` 에 NZC·NZW·NZP·TLD·BLD 형식·비고 이름 (현재는 Type 코드 그대로) | F-028 |
 | 2026-12-02 | RoomAA 장비 종류 팬코일·공조장비 — 팬코일 표(냉수 유량·CMM)와 입력 풍량의 대응 방식 결정 필요 (요청파일 정리본 `D:\Dropbox\서울기연_Data\서울기연자료\2026\12-02\26-12-01 송부파일\*.md`) | F-028 |
+| 2026-12-24 | 설계 원본 `건축\Duct-OutLine\DuctTreeOutLine.md` 패턴 표 Duct_C1/C2 → C11/C22·C2E 한 줄 반영 (사용자 유지 문서) | F-031 |
+| 2026-12-24 | DuctTree 자동 적용의 `Duct_C1E`·`Duct_EE` 도 한 줄/탭 방식으로 바꿀지 | F-031 |
