@@ -5,7 +5,7 @@
 
 ## Confluence (사본)
 - 상위 페이지 `131081` "JArchitecture - AutoCAD 플러그인 명령어 정리" (원본 `Acadv25JArch\architecture.md`)
-- 하위: PolyViewManager `66058` · InsertDiffuser `66025` · InsertDamper `98516` · InsertUpDn `6193153` · InsertDuctSize `6684674` · DuctTag `6881281` · DuctToRevit `10387458` · JArchBlockLibrary `66042` · DuctTreeTechNote `98499` · TreeOverrule `327705` · autocadInstall `98533` · F-026 Duct_C22 `18219029` · F-027 Duct_C11 `18415618` · F-028 RoomAA 디퓨져 타입 확장 `18644993` · F-030 RoomAA 풍량 기본값 `27852801`
+- 하위: PolyViewManager `66058` · InsertDiffuser `66025` · InsertDamper `98516` · InsertUpDn `6193153` · InsertDuctSize `6684674` · DuctTag `6881281` · DuctToRevit `10387458` · JArchBlockLibrary `66042` · DuctTreeTechNote `98499` · TreeOverrule `327705` · autocadInstall `98533` · F-026 Duct_C22 `18219029` · F-027 Duct_C11 `18415618` · F-028 RoomAA 디퓨져 타입 확장 `18644993` · F-030 RoomAA 풍량 기본값 `27852801` · F-031 DuctOutLine C11/C22 `27263016` · F-032 Duct_C2E2 `27918337` · F-033 탭 Line 병합 `27951105` · F-034 Duct_EE2 `27820034`
 - 원본 md 를 고치면 사본 갱신 여부 확인. 전체 목차: `~/.claude/docs/confluence_index.md`
 
 ## QMD 키워드
