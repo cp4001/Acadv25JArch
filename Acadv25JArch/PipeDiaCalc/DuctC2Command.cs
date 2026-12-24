@@ -69,16 +69,13 @@ namespace PipeLoad2
         }
 
         /// <summary>
-        /// aa(수평 기준선) + 동일선상 bb + 직각 cc 로부터 aa 외곽선 10선 생성 + Green 연장 2선 +
-        /// bb 끝점 B2 이동 + cc 3분할을 수행한다.
-        /// 대화형 선택 없이 Line 객체를 직접 받아 검증~계산~생성까지 처리 — DuctTreeOutlineCommand 등에서 재사용.
+        /// aa(수평 기준선) + 동일선상 bb + 직각 cc 로부터 aa 외곽선 10선 생성 + 중심선 처리.
+        /// tapMode=false 면 Duct_C2(Green 연장 2선 + bb 끝점 B2 + cc 3분할),
+        /// true 면 Duct_C22(aa 를 B2 까지 연장, cc 는 X–c1 없이 c1–c2 탭 + XData Tap).
+        /// 대화형 선택 없이 Line 객체를 직접 받아 검증~계산~생성까지 처리 — DuctTreeOutlineCommand 는 tapMode=true 로 호출.
         /// 검증 실패 시 false 반환(엔티티 생성 없음, Transaction 은 변경 없음), 성공 시 true + 결과 메시지.
         /// </summary>
-        public bool TryApply(Transaction tr, Database db, Line aa, Line bb, Line cc, out string message) =>
-            TryApply(tr, db, aa, bb, cc, tapMode: false, out message);
-
-        /// <summary>tapMode=true 면 Duct_C22 방식(aa 를 B2 까지 연장, cc 는 X–c1 없이 c1–c2 탭 + XData Tap).</summary>
-        private bool TryApply(Transaction tr, Database db, Line aa, Line bb, Line cc, bool tapMode, out string message)
+        public bool TryApply(Transaction tr, Database db, Line aa, Line bb, Line cc, bool tapMode, out string message)
         {
             message = "";
 

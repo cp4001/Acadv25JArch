@@ -28,7 +28,16 @@ namespace PipeLoad2
         private const string OutlineLayer = "Duct_OutLine";
 
         [CommandMethod("Duct_C2E", CommandFlags.UsePickSet)]
-        public void Cmd_DuctC2E()
+        public void Cmd_DuctC2E() => Run(singleLine: false);
+
+        /// <summary>
+        /// Duct_C2E2 — Duct_C2E 와 같은 외곽선 10선. 중심선만 한 줄로 처리(2026-12-24 F-032, DuctTree 자동 적용과 동일):
+        /// 연장 2선 대신 aa·bb 의 X측 끝점을 B2 로, cc 는 분할 없이 X측 끝점만 c1(aa 상단 외곽)로 이동.
+        /// </summary>
+        [CommandMethod("Duct_C2E2", CommandFlags.UsePickSet)]
+        public void Cmd_DuctC2E2() => Run(singleLine: true);
+
+        private void Run(bool singleLine)
         {
             Document doc = Application.DocumentManager.MdiActiveDocument;
             Database db = doc.Database;
@@ -43,7 +52,7 @@ namespace PipeLoad2
                     if (!PickLine(ed, tr, "동일선상 기준선(bb)을 선택하세요?", out Line bb)) return;
                     if (!PickLine(ed, tr, "직각 기준선(cc)을 선택하세요?", out Line cc)) return;
 
-                    if (!TryApply(tr, db, aa, bb, cc, out string message))
+                    if (!TryApply(tr, db, aa, bb, cc, out string message, singleLine: singleLine))
                     {
                         ed.WriteMessage("\n" + message);
                         return;
@@ -64,8 +73,10 @@ namespace PipeLoad2
         /// bb 끝점 B2 이동 + cc 3분할을 수행한다. 컬러 상류측 마감은 90° 수직선.
         /// 대화형 선택 없이 Line 객체를 직접 받아 검증~계산~생성까지 처리 — 트리 오케스트레이션에서 재사용.
         /// 검증 실패 시 false 반환(엔티티 생성 없음, Transaction 은 변경 없음), 성공 시 true + 결과 메시지.
+        /// singleLine=true(DuctTree 자동 적용, 2026-12-24 F-031): 연장 2선 대신 aa 의 X측 끝점을 B2 로 연장(한 줄),
+        /// cc 는 분할 없이 X측 끝점만 c1(aa 상단 외곽)로 이동(한 줄).
         /// </summary>
-        public bool TryApply(Transaction tr, Database db, Line aa, Line bb, Line cc, out string message, bool splitBranch = true)
+        public bool TryApply(Transaction tr, Database db, Line aa, Line bb, Line cc, out string message, bool splitBranch = true, bool singleLine = false)
         {
             message = "";
 
@@ -184,15 +195,26 @@ namespace PipeLoad2
             // 레이어 준비
             tr.CreateLayer(OutlineLayer, Yellow, LineWeight.ByLayer);
 
-            // Green(aa) 연장 2선 생성 (원본 유지, aa 속성·XData 승계)
-            CreateBranchSegment(tr, btr, db, X, B1, aa);
-            CreateBranchSegment(tr, btr, db, B1, B2, aa);
+            if (singleLine)
+            {
+                // aa 원본의 X측 끝점을 B2 로 연장 (연장 2선 없음) + bb 끝점 B2
+                MoveEnd(aa, X, B2);
+                MoveEnd(bb, X, B2);
+                // cc 분할 없이 X측 끝점만 c1 로 (한 줄)
+                if (splitBranch) MoveEnd(cc, X, c1);
+            }
+            else
+            {
+                // Green(aa) 연장 2선 생성 (원본 유지, aa 속성·XData 승계)
+                CreateBranchSegment(tr, btr, db, X, B1, aa);
+                CreateBranchSegment(tr, btr, db, B1, B2, aa);
 
-            // Red(bb) X측 끝점을 B2 로 이동 (분할 없음)
-            MoveEnd(bb, X, B2);
+                // Red(bb) X측 끝점을 B2 로 이동 (분할 없음)
+                MoveEnd(bb, X, B2);
 
-            // cc 3분할 (신규 X–c1, c1–c2 + 원본 X측 끝점 c2 이동)
-            if (splitBranch) SplitBranch(tr, btr, db, cc, X, c1, c2);
+                // cc 3분할 (신규 X–c1, c1–c2 + 원본 X측 끝점 c2 이동)
+                if (splitBranch) SplitBranch(tr, btr, db, cc, X, c1, c2);
+            }
 
             // aa 외곽선(Yellow) 10선
             int created = 0;
@@ -207,7 +229,9 @@ namespace PipeLoad2
             created += AddOutlineLine(tr, btr, db, U2, R4); // 리듀서 하단 사선
             created += AddOutlineLine(tr, btr, db, R3, R4); // 리듀서 B2 수직 (폭 W_bb 이음선)
 
-            message = $"Duct_C2E 완료: aa 외곽선 {created}개 생성, Green 연장 2선, bb 끝점 B2 이동, cc 3분할 " +
+            message = (singleLine
+                          ? $"Duct_C2E2 완료: aa 외곽선 {created}개 생성, aa·bb 끝점 B2, cc 끝점 c1 (한 줄) "
+                          : $"Duct_C2E 완료: aa 외곽선 {created}개 생성, Green 연장 2선, bb 끝점 B2 이동, cc 3분할 ") +
                       $"(Waa={Waa}, Wbb={Wbb}, Wcc={Wcc}, hh={hh}, B1-B2={Lred:F2}, 컬러 좌측 90°).";
             return true;
         }

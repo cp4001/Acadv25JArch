@@ -10,7 +10,7 @@ namespace PipeLoad2
 {
     /// <summary>
     /// DuctTree 분석(Apply 완료) 결과인 DuctNode 트리를 순회하며 각 접합 노드(자식 Line 1개 이상)의
-    /// 위상(자식 개수·상대 방향·Leaf 여부)을 판정해 Duct_C1/Duct_C1E/Duct_C2/Duct_C2E/Duct_E/Duct_EE 중
+    /// 위상(자식 개수·상대 방향·Leaf 여부)을 판정해 Duct_C11/Duct_C1E/Duct_C22/Duct_C2E2/Duct_E/Duct_EE2 중
     /// 적용할 패턴을 결정한다. 본 클래스는 판정만 수행하며 실제 외곽선 생성/Line 분할은 하지 않는다
     /// (실행은 각 명령의 TryApply 를 호출하는 별도 오케스트레이션 단계에서 수행).
     /// 설계 기준: 건축\Duct-OutLine\DuctTreeOutLine.md §4/§5 (v0.6).
@@ -26,11 +26,11 @@ namespace PipeLoad2
         private const double JunctionTol = 1.0;      // 접합점 일치 거리(mm) — DuctTreeBuilder.TOLERANCE 와 동일 값으로 통일
         private const double VirtualBranchLength = 100000.0; // Poly 가상 분기 길이 — TryApply 길이 검증 통과용, 도면에 남지 않음
 
-        public enum OutlinePattern { None, Duct_C1, Duct_C1E, Duct_C2, Duct_C2E, Duct_E, Duct_EE, Unsupported }
+        public enum OutlinePattern { None, Duct_C11, Duct_C1E, Duct_C22, Duct_C2E2, Duct_E, Duct_EE2, Unsupported }
 
         /// <summary>노드 하나에 대한 위상 판정 결과. BranchA/BranchB 는 패턴별로 역할이 다르다
-        /// (Duct_C2·Duct_C2E: BranchB=축소 자식(bb), BranchA=분기 자식(cc) / Duct_C1: BranchB/BranchA=좌우 자식(bb/cc, Handle 오름차순)
-        /// / Duct_E·Duct_EE: BranchA=자식 1개). *Line 필드들은 판정 시점에 재획득한 Line 을 그대로 담아
+        /// (Duct_C22·Duct_C2E2: BranchB=축소 자식(bb), BranchA=분기 자식(cc) / Duct_C11: BranchB/BranchA=좌우 자식(bb/cc, Handle 오름차순)
+        /// / Duct_E·Duct_EE2: BranchA=자식 1개). *Line 필드들은 판정 시점에 재획득한 Line 을 그대로 담아
         /// ApplyTree 가 재조회 없이 바로 사용할 수 있게 한다(동일 Transaction 안이라 유효).</summary>
         public class JunctionPlan
         {
@@ -96,10 +96,83 @@ namespace PipeLoad2
             var elbow = new DuctElbowCommand();
             var endElbow = new DuctEndElbowCommand();
 
+            var tapsBefore = CollectTapLines(tr, db);
+
             foreach (var plan in plans)
                 results.Add(ApplyPlan(tr, db, plan, c1, c1e, c2, c2e, elbow, endElbow));
 
+            MergeTapLines(tr, db, results, tapsBefore);
+
             return results;
+        }
+
+        /// <summary>현재 공간에서 XData "Tap" 이 있는 Line 의 Id 를 모은다.</summary>
+        private static HashSet<ObjectId> CollectTapLines(Transaction tr, Database db)
+        {
+            var set = new HashSet<ObjectId>();
+            var lineClass = Autodesk.AutoCAD.Runtime.RXObject.GetClass(typeof(Line));
+            var btr = (BlockTableRecord)tr.GetObject(db.CurrentSpaceId, OpenMode.ForRead);
+            foreach (ObjectId id in btr)
+            {
+                if (id.IsErased || id.ObjectClass != lineClass) continue;
+                var ln = (Line)tr.GetObject(id, OpenMode.ForRead);
+                if (ln.GetXDataForApplication("Tap") != null) set.Add(id);
+            }
+            return set;
+        }
+
+        /// <summary>
+        /// F-033 (2026-12-24): 외곽선 전체 생성 후, 이번 실행에서 Duct_C11/Duct_C22 가 만든 탭 Line(XData "Tap")을
+        /// 끝점이 닿은 분기 덕트 Line 과 합쳐 1개 Line 으로 만든다 — 덕트 Line 의 닿은 끝점을 탭의 반대쪽 끝점으로 옮기고
+        /// 탭 Line 은 지운다. XData 는 덕트 Line 것 그대로(탭의 "Tap" 은 사라짐). 실행 전부터 있던 탭은 건드리지 않는다.
+        /// </summary>
+        private static void MergeTapLines(Transaction tr, Database db, List<JunctionResult> results, HashSet<ObjectId> tapsBefore)
+        {
+            var taps = CollectTapLines(tr, db).Where(id => !tapsBefore.Contains(id))
+                                              .Select(id => (Line)tr.GetObject(id, OpenMode.ForWrite)).ToList();
+            if (taps.Count == 0) return;
+
+            foreach (var r in results)
+            {
+                if (!r.Applied) continue;
+                Line?[] branches = r.Plan.Pattern switch
+                {
+                    OutlinePattern.Duct_C11 => new[] { r.Plan.BranchBLine, r.Plan.BranchALine },
+                    OutlinePattern.Duct_C22 => new[] { r.Plan.BranchALine },
+                    _ => System.Array.Empty<Line?>()
+                };
+
+                int merged = 0;
+                foreach (var br in branches)
+                {
+                    if (br == null) continue;
+                    foreach (var tap in taps)
+                    {
+                        if (tap.IsErased || !TryJoin(br, tap)) continue;
+                        tap.Erase();
+                        merged++;
+                        break;
+                    }
+                }
+                if (merged > 0) r.Message += $" 탭 Line {merged}개 → 덕트 Line 과 병합.";
+            }
+        }
+
+        /// <summary>br 의 한 끝점이 tap 의 한 끝점과 같으면 br 의 그 끝점을 tap 의 반대쪽 끝점으로 옮긴다.</summary>
+        private static bool TryJoin(Line br, Line tap)
+        {
+            const double tol = 1e-3;
+            foreach (bool brStart in new[] { true, false })
+            {
+                Point3d p = brStart ? br.StartPoint : br.EndPoint;
+                Point3d? other = p.DistanceTo(tap.StartPoint) <= tol ? tap.EndPoint
+                               : p.DistanceTo(tap.EndPoint) <= tol ? tap.StartPoint : null;
+                if (other == null) continue;
+                if (!br.IsWriteEnabled) br.UpgradeOpen();
+                if (brStart) br.StartPoint = other.Value; else br.EndPoint = other.Value;
+                return true;
+            }
+            return false;
         }
 
         private JunctionResult ApplyPlan(Transaction tr, Database db, JunctionPlan plan,
@@ -122,8 +195,8 @@ namespace PipeLoad2
                     result.Message = plan.Reason;
                     break;
 
-                case OutlinePattern.Duct_C1:
-                    result.Applied = c1.TryApply(tr, db, plan.NodeLine!, plan.BranchBLine!, plan.BranchALine!, out string msgC1);
+                case OutlinePattern.Duct_C11:   // 2026-12-24 F-031: Duct_C1 → Duct_C11(탭) 방식
+                    result.Applied = c1.TryApply(tr, db, plan.NodeLine!, plan.BranchBLine!, plan.BranchALine!, tapMode: true, out string msgC1);
                     result.Message = msgC1;
                     break;
 
@@ -134,13 +207,13 @@ namespace PipeLoad2
                     result.Message = msgC1E;
                     break;
 
-                case OutlinePattern.Duct_C2:
-                    result.Applied = c2.TryApply(tr, db, plan.NodeLine!, plan.BranchBLine!, plan.BranchALine!, out string msgC2);
+                case OutlinePattern.Duct_C22:   // 2026-12-24 F-031: Duct_C2 → Duct_C22(탭) 방식
+                    result.Applied = c2.TryApply(tr, db, plan.NodeLine!, plan.BranchBLine!, plan.BranchALine!, tapMode: true, out string msgC2);
                     result.Message = msgC2;
                     break;
 
-                case OutlinePattern.Duct_C2E:
-                    result.Applied = c2e.TryApply(tr, db, plan.NodeLine!, branchB!, branchA!, out string msgC2E, splitBranch: !polyA);
+                case OutlinePattern.Duct_C2E2:   // F-032: Duct_C2E 대체 명령 Duct_C2E2 와 동일 처리
+                    result.Applied = c2e.TryApply(tr, db, plan.NodeLine!, branchB!, branchA!, out string msgC2E, splitBranch: !polyA, singleLine: true); // F-031
                     result.Message = msgC2E;
                     break;
 
@@ -149,8 +222,8 @@ namespace PipeLoad2
                     result.Message = msgE;
                     break;
 
-                case OutlinePattern.Duct_EE:
-                    result.Applied = endElbow.TryApply(tr, db, plan.NodeLine!, branchA!, out string msgEE, splitBranch: !polyA);
+                case OutlinePattern.Duct_EE2:   // F-034: Duct_EE 대체 명령 Duct_EE2 와 동일 처리
+                    result.Applied = endElbow.TryApply(tr, db, plan.NodeLine!, branchA!, out string msgEE, splitBranch: !polyA, singleLine: true); // F-034
                     result.Message = msgEE;
                     break;
             }
@@ -288,7 +361,7 @@ namespace PipeLoad2
             return plan;
         }
 
-        /// <summary>lineChildren 1개 케이스 — §4 표: 직선 연속 / Duct_EE / Duct_E / 미지원.</summary>
+        /// <summary>lineChildren 1개 케이스 — §4 표: 직선 연속 / Duct_EE2 / Duct_E / 미지원.</summary>
         private void ClassifySingleChild(Line nodeLine, Vector3d nodeDir, Point3d x, Node child, Line? childLine, Point3d childFar, JunctionPlan plan)
         {
             var rel = Classify(nodeDir, x, childFar);
@@ -315,10 +388,10 @@ namespace PipeLoad2
                 var grandChildren = child.Children.Where(c => c.Type != NodeType.Block).ToList();
                 if (grandChildren.Count == 0)
                 {
-                    plan.Pattern = OutlinePattern.Duct_EE;
+                    plan.Pattern = OutlinePattern.Duct_EE2;
                     plan.BranchA = child;
                     plan.BranchALine = childLine;
-                    plan.Reason = "Leaf 수직 분기 — Duct_EE 적용 대상(폭 무관).";
+                    plan.Reason = "Leaf 수직 분기 — Duct_EE2 적용 대상(폭 무관).";
                 }
                 else
                 {
@@ -334,7 +407,7 @@ namespace PipeLoad2
             plan.Reason = "지원하지 않는 각도(직선 연장/직각 아님).";
         }
 
-        /// <summary>lineChildren 2개 케이스 — §4 표: Duct_C2 / Duct_C1 / 미지원.</summary>
+        /// <summary>lineChildren 2개 케이스 — §4 표: Duct_C22 / Duct_C11 / 미지원.</summary>
         private void ClassifyTwoChildren(Vector3d nodeDir, Point3d x, Node c1, Line? c1Line, Point3d c1Far, Node c2, Line? c2Line, Point3d c2Far, JunctionPlan plan)
         {
             var rel1 = Classify(nodeDir, x, c1Far);
@@ -377,8 +450,8 @@ namespace PipeLoad2
 
                     if (c1IsMid && c2IsMid)
                     {
-                        plan.Pattern = OutlinePattern.Duct_C1;
-                        plan.Reason = "좌우 반대측 직각 분기 2개(모두 Mid) — Duct_C1 후보(양쪽 Tab 45° 사선, 폭 제약 없음).";
+                        plan.Pattern = OutlinePattern.Duct_C11;
+                        plan.Reason = "좌우 반대측 직각 분기 2개(모두 Mid) — Duct_C11 후보(양쪽 Tab 45° 사선, 폭 제약 없음).";
                     }
                     else
                     {
@@ -406,15 +479,15 @@ namespace PipeLoad2
         }
 
         /// <summary>직선 축소(bb) + 직각 분기(cc) 위상에서 cc 의 Leaf 여부로 C2 계열 패턴을 확정한다.
-        /// cc 가 Leaf(말단)면 컬러 상류측을 90° 수직으로 마감하는 Duct_C2E, 더 이어지는 Mid Duct 면
-        /// 45° 사선으로 마감하는 Duct_C2 (2026-09-09 사용자 확정).</summary>
+        /// cc 가 Leaf(말단)면 컬러 상류측을 90° 수직으로 마감하는 Duct_C2E2(중심선 한 줄), 더 이어지는 Mid Duct 면
+        /// 45° 사선으로 마감하는 Duct_C22 (2026-09-09 사용자 확정, 2026-12-24 F-031 C2→C22).</summary>
         private void SetC2Pattern(Node cc, JunctionPlan plan)
         {
             bool ccIsLeaf = !cc.Children.Any(g => g.Type != NodeType.Block);
-            plan.Pattern = ccIsLeaf ? OutlinePattern.Duct_C2E : OutlinePattern.Duct_C2;
+            plan.Pattern = ccIsLeaf ? OutlinePattern.Duct_C2E2 : OutlinePattern.Duct_C22;
             plan.Reason = ccIsLeaf
-                ? "직선 축소(bb) + 직각 분기(cc, Leaf) — Duct_C2E 후보(W_node>W_bb 아니면 TryApply 가 [E04] 로 스킵)."
-                : "직선 축소(bb) + 직각 분기(cc, Mid) — Duct_C2 후보(W_node>W_bb 아니면 TryApply 가 [E04] 로 스킵).";
+                ? "직선 축소(bb) + 직각 분기(cc, Leaf) — Duct_C2E2 후보(W_node>W_bb 아니면 TryApply 가 [E04] 로 스킵)."
+                : "직선 축소(bb) + 직각 분기(cc, Mid) — Duct_C22 후보(W_node>W_bb 아니면 TryApply 가 [E04] 로 스킵).";
         }
 
         /// <summary>node 자신의 방향(nodeDir) 대비 child 의 관계(직선 연장/직각/기타)를 판정한다.</summary>
