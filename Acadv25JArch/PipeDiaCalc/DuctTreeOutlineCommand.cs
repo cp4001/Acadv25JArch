@@ -96,10 +96,83 @@ namespace PipeLoad2
             var elbow = new DuctElbowCommand();
             var endElbow = new DuctEndElbowCommand();
 
+            var tapsBefore = CollectTapLines(tr, db);
+
             foreach (var plan in plans)
                 results.Add(ApplyPlan(tr, db, plan, c1, c1e, c2, c2e, elbow, endElbow));
 
+            MergeTapLines(tr, db, results, tapsBefore);
+
             return results;
+        }
+
+        /// <summary>현재 공간에서 XData "Tap" 이 있는 Line 의 Id 를 모은다.</summary>
+        private static HashSet<ObjectId> CollectTapLines(Transaction tr, Database db)
+        {
+            var set = new HashSet<ObjectId>();
+            var lineClass = Autodesk.AutoCAD.Runtime.RXObject.GetClass(typeof(Line));
+            var btr = (BlockTableRecord)tr.GetObject(db.CurrentSpaceId, OpenMode.ForRead);
+            foreach (ObjectId id in btr)
+            {
+                if (id.IsErased || id.ObjectClass != lineClass) continue;
+                var ln = (Line)tr.GetObject(id, OpenMode.ForRead);
+                if (ln.GetXDataForApplication("Tap") != null) set.Add(id);
+            }
+            return set;
+        }
+
+        /// <summary>
+        /// F-033 (2026-12-24): 외곽선 전체 생성 후, 이번 실행에서 Duct_C11/Duct_C22 가 만든 탭 Line(XData "Tap")을
+        /// 끝점이 닿은 분기 덕트 Line 과 합쳐 1개 Line 으로 만든다 — 덕트 Line 의 닿은 끝점을 탭의 반대쪽 끝점으로 옮기고
+        /// 탭 Line 은 지운다. XData 는 덕트 Line 것 그대로(탭의 "Tap" 은 사라짐). 실행 전부터 있던 탭은 건드리지 않는다.
+        /// </summary>
+        private static void MergeTapLines(Transaction tr, Database db, List<JunctionResult> results, HashSet<ObjectId> tapsBefore)
+        {
+            var taps = CollectTapLines(tr, db).Where(id => !tapsBefore.Contains(id))
+                                              .Select(id => (Line)tr.GetObject(id, OpenMode.ForWrite)).ToList();
+            if (taps.Count == 0) return;
+
+            foreach (var r in results)
+            {
+                if (!r.Applied) continue;
+                Line?[] branches = r.Plan.Pattern switch
+                {
+                    OutlinePattern.Duct_C11 => new[] { r.Plan.BranchBLine, r.Plan.BranchALine },
+                    OutlinePattern.Duct_C22 => new[] { r.Plan.BranchALine },
+                    _ => System.Array.Empty<Line?>()
+                };
+
+                int merged = 0;
+                foreach (var br in branches)
+                {
+                    if (br == null) continue;
+                    foreach (var tap in taps)
+                    {
+                        if (tap.IsErased || !TryJoin(br, tap)) continue;
+                        tap.Erase();
+                        merged++;
+                        break;
+                    }
+                }
+                if (merged > 0) r.Message += $" 탭 Line {merged}개 → 덕트 Line 과 병합.";
+            }
+        }
+
+        /// <summary>br 의 한 끝점이 tap 의 한 끝점과 같으면 br 의 그 끝점을 tap 의 반대쪽 끝점으로 옮긴다.</summary>
+        private static bool TryJoin(Line br, Line tap)
+        {
+            const double tol = 1e-3;
+            foreach (bool brStart in new[] { true, false })
+            {
+                Point3d p = brStart ? br.StartPoint : br.EndPoint;
+                Point3d? other = p.DistanceTo(tap.StartPoint) <= tol ? tap.EndPoint
+                               : p.DistanceTo(tap.EndPoint) <= tol ? tap.StartPoint : null;
+                if (other == null) continue;
+                if (!br.IsWriteEnabled) br.UpgradeOpen();
+                if (brStart) br.StartPoint = other.Value; else br.EndPoint = other.Value;
+                return true;
+            }
+            return false;
         }
 
         private JunctionResult ApplyPlan(Transaction tr, Database db, JunctionPlan plan,
